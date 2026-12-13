@@ -52,7 +52,7 @@ export default function TreeToolbar({
               ? "bg-amber-600 text-white shadow-xs"
               : "text-stone-600 hover:text-stone-900"
           }`}
-          title="Mặc định trục huyết thống Nam (bấm vào từng thành viên để xem vợ và con cháu)"
+          title="Mặc định trục huyết thống Nam (bấm vào từng thành viên để xem vợ và con trực tiếp)"
         >
           Chỉ Nam
         </button>

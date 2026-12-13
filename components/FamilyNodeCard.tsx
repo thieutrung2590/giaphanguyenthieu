@@ -56,13 +56,6 @@ function buildHiddenTooltip(stats: HiddenBranchStats): string {
   if (stats.hiddenDaughtersCount > 0) {
     parts.push(`${stats.hiddenDaughtersCount} con gái`);
   }
-  const rest =
-    stats.totalHiddenCount -
-    stats.hiddenSpousesCount -
-    stats.hiddenDaughtersCount;
-  if (rest > 0) {
-    parts.push(`${rest} hậu duệ/dâu rể khác`);
-  }
   return parts.length > 0
     ? `Bấm để hiện ${parts.join(", ")}`
     : `Bấm để mở ${stats.totalHiddenCount} thành viên đang ẩn`;

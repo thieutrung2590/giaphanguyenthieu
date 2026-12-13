@@ -22,11 +22,32 @@ export default function BranchSettingsModal({
   allPersons,
   onSaved,
 }: BranchSettingsModalProps) {
+  if (!isOpen) return null;
+
+  const branchesKey = branches
+    .map((b) => `${b.id}:${b.name}:${b.headId ?? ""}`)
+    .join("|");
+
+  return (
+    <BranchSettingsModalContent
+      key={branchesKey}
+      onClose={onClose}
+      branches={branches}
+      allPersons={allPersons}
+      onSaved={onSaved}
+    />
+  );
+}
+
+function BranchSettingsModalContent({
+  onClose,
+  branches,
+  allPersons,
+  onSaved,
+}: Omit<BranchSettingsModalProps, "isOpen">) {
   const [localBranches, setLocalBranches] = useState<BranchConfig[]>(branches);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   const handleNameChange = (id: number, newName: string) => {
     setLocalBranches((prev) =>
@@ -75,7 +96,7 @@ export default function BranchSettingsModal({
               </div>
               <div>
                 <h3 className="text-lg font-bold text-stone-900 font-serif">
-                  Cấu hình 5 Cành Dòng Họ
+                  Cấu hình 4 Cành Dòng Họ
                 </h3>
                 <p className="text-xs text-stone-500">
                   Tùy chỉnh tên gọi và người đứng đầu đại diện cho từng cành

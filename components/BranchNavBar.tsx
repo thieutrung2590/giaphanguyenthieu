@@ -7,7 +7,7 @@ import React from "react";
 
 interface BranchNavBarProps {
   branches: BranchConfig[];
-  selectedBranchId: number | null; // null = Toàn phả hệ, 1..5 = Cành
+  selectedBranchId: number | null; // null = Toàn phả hệ, 1..4 = Cành
   onSelectBranch: (branchId: number | null) => void;
   canEdit?: boolean;
   onOpenSettings?: () => void;
@@ -44,7 +44,7 @@ export default function BranchNavBar({
           )}
         </button>
 
-        {/* Danh sách 5 cành */}
+        {/* Danh sách 4 cành */}
         {branches.map((branch) => {
           const isSelected = selectedBranchId === branch.id;
           const hasHead = !!branch.headId;

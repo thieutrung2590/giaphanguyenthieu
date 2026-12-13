@@ -188,7 +188,7 @@ export default function DashboardViews({
 
   return (
     <main className="flex-1 overflow-auto bg-stone-50/50 flex flex-col">
-      {/* 1. THANH ĐIỀU HƯỚNG 5 CÀNH */}
+      {/* 1. THANH ĐIỀU HƯỚNG 4 CÀNH */}
       <BranchNavBar
         branches={localBranches}
         selectedBranchId={contextBranch}

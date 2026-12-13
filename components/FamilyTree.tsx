@@ -285,32 +285,34 @@ export default function FamilyTree({
   const expandedPerson =
     maleOnlyMode && expandedBranchId ? personsMap.get(expandedBranchId) : null;
 
-  // Render đệ quy node với cycle guard
+  // Render đệ quy node với cycle guard (chỉ bung 1 cấp vợ & con trực tiếp)
   const renderTreeNode = (
     personId: string,
     visited: Set<string> = new Set(),
     level: number = 0,
-    inExpandedSubtree: boolean = false,
+    isRevealedDaughter: boolean = false,
   ): React.ReactNode => {
     if (visited.has(personId)) return null;
     visited.add(personId);
 
-    const isBranchExpandedRoot = maleOnlyMode && expandedBranchId === personId;
-    const isSubtreeExpanded =
-      !maleOnlyMode || inExpandedSubtree || isBranchExpandedRoot;
+    const isDirectExpanded = maleOnlyMode && expandedBranchId === personId;
+    const isRevealedLeaf =
+      maleOnlyMode && isRevealedDaughter && !isDirectExpanded;
 
     const data = getInteractiveTreeData(personId, personsMap, adj, filters, {
       maleOnlyMode,
-      isExpandedSubtree: isSubtreeExpanded,
+      isDirectExpanded,
+      isRevealedLeaf,
     });
     if (!data.person) return null;
 
-    const hiddenStats = maleOnlyMode
-      ? (hiddenStatsMap.get(personId) ?? null)
-      : null;
+    const hiddenStats =
+      maleOnlyMode && !isRevealedLeaf
+        ? (hiddenStatsMap.get(personId) ?? null)
+        : null;
 
     return (
-      <li data-expanded-branch={isBranchExpandedRoot ? "true" : undefined}>
+      <li data-expanded-branch={isDirectExpanded ? "true" : undefined}>
         <div
           className="node-container inline-flex flex-col items-center"
           data-level={level}
@@ -321,8 +323,8 @@ export default function FamilyTree({
             spouses={data.spouses}
             level={level}
             density={treeDensity}
-            isBranchExpandedRoot={isBranchExpandedRoot}
-            isInsideExpandedBranch={maleOnlyMode && inExpandedSubtree}
+            isBranchExpandedRoot={isDirectExpanded}
+            isInsideExpandedBranch={isRevealedLeaf}
             hiddenStats={hiddenStats}
             onToggleBranch={maleOnlyMode ? handleToggleBranch : undefined}
             onOpenDetail={setMemberModalId}
@@ -331,16 +333,20 @@ export default function FamilyTree({
 
         {data.children.length > 0 && (
           <ul>
-            {data.children.map((child) => (
-              <React.Fragment key={child.id}>
-                {renderTreeNode(
-                  child.id,
-                  new Set(visited),
-                  level + 1,
-                  inExpandedSubtree || isBranchExpandedRoot,
-                )}
-              </React.Fragment>
-            ))}
+            {data.children.map((child) => {
+              const childIsRevealedDaughter =
+                maleOnlyMode && isDirectExpanded && child.gender !== "male";
+              return (
+                <React.Fragment key={child.id}>
+                  {renderTreeNode(
+                    child.id,
+                    new Set(visited),
+                    level + 1,
+                    childIsRevealedDaughter,
+                  )}
+                </React.Fragment>
+              );
+            })}
           </ul>
         )}
       </li>
@@ -413,7 +419,7 @@ export default function FamilyTree({
             {expandedPerson ? (
               <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50/95 border border-amber-300/80 text-amber-900 text-xs font-medium shadow-sm backdrop-blur-sm">
                 <span className="truncate max-w-[200px] sm:max-w-xs">
-                  Đang mở vợ &amp; con cháu:{" "}
+                  Đang mở vợ &amp; con:{" "}
                   <strong className="font-bold">
                     {expandedPerson.full_name}
                   </strong>
@@ -431,7 +437,7 @@ export default function FamilyTree({
               <div className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/85 border border-stone-200/70 text-stone-500 text-[11px] font-medium shadow-2xs backdrop-blur-sm">
                 <span className="truncate">
                   Trục Nam (tất cả các đời) • Bấm vào thành viên để xem vợ &amp;
-                  con cháu
+                  con
                 </span>
               </div>
             )}
@@ -548,11 +554,11 @@ export default function FamilyTree({
                   height: var(--tree-v-gap);
                 }
 
-                /* Nhấn màu đường nối của nhánh đang được bấm bung */
-                .css-tree li[data-expanded-branch="true"] ul::before,
-                .css-tree li[data-expanded-branch="true"] li::before,
-                .css-tree li[data-expanded-branch="true"] li::after {
-                  border-color: rgba(245, 158, 11, 0.6);
+                /* Nhấn màu đường nối đúng 1 tầng từ người đang bấm xuống hàng con trực tiếp */
+                .css-tree li[data-expanded-branch="true"] > ul::before,
+                .css-tree li[data-expanded-branch="true"] > ul > li::before,
+                .css-tree li[data-expanded-branch="true"] > ul > li::after {
+                  border-color: rgba(245, 158, 11, 0.65);
                 }
 
                 .css-tree.exporting .tree-hide-on-export {

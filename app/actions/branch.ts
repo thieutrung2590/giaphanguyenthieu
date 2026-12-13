@@ -6,16 +6,17 @@ import { revalidatePath } from "next/cache";
 
 const BRANCH_EVENT_NAME = "__CONFIG_BRANCHES__";
 
+const BRANCH_IDS = [1, 2, 3, 4] as const;
+
 const DEFAULT_BRANCH_NAMES: Record<number, string> = {
   1: "Cành 1",
   2: "Cành 2",
   3: "Cành 3",
   4: "Cành 4",
-  5: "Cành 5",
 };
 
 /**
- * Lấy danh sách 5 Cành từ database hoặc tự động suy luận từ con của Cụ Thủy Tổ.
+ * Lấy danh sách 4 Cành từ database hoặc mặc định.
  */
 export async function getBranchConfigs(): Promise<BranchConfig[]> {
   const supabase = await getSupabase();
@@ -30,10 +31,10 @@ export async function getBranchConfigs(): Promise<BranchConfig[]> {
     if (configEvent?.content) {
       const parsed = JSON.parse(configEvent.content) as BranchConfig[];
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Đảm bảo luôn có đủ 5 cành 1..5
+        // Đảm bảo luôn có đủ 4 cành 1..4
         const branchMap = new Map(parsed.map((b) => [b.id, b]));
         const fullBranches: BranchConfig[] = [];
-        for (let i = 1; i <= 5; i++) {
+        for (const i of BRANCH_IDS) {
           const existing = branchMap.get(i);
           fullBranches.push({
             id: i,
@@ -49,8 +50,8 @@ export async function getBranchConfigs(): Promise<BranchConfig[]> {
     console.error("Error reading branch configs:", err);
   }
 
-  // Mặc định cả 5 cành 1..5 đều để headId: null để người dùng tự do chọn hoặc nhập mới từ đầu
-  return [1, 2, 3, 4, 5].map((i) => ({
+  // Mặc định cả 4 cành 1..4 đều để headId: null để người dùng tự do chọn hoặc nhập mới từ đầu
+  return BRANCH_IDS.map((i) => ({
     id: i,
     name: DEFAULT_BRANCH_NAMES[i] || `Cành ${i}`,
     headId: null,
@@ -66,6 +67,7 @@ export async function saveBranchConfigs(branches: BranchConfig[]) {
     return { error: "Bạn không có quyền thay đổi cấu hình Cành." };
   }
 
+  const sanitizedBranches = branches.filter((b) => b.id >= 1 && b.id <= 4);
   const supabase = await getSupabase();
 
   try {
@@ -79,7 +81,7 @@ export async function saveBranchConfigs(branches: BranchConfig[]) {
       const { error: updateError } = await supabase
         .from("custom_events")
         .update({
-          content: JSON.stringify(branches),
+          content: JSON.stringify(sanitizedBranches),
         })
         .eq("id", existing.id);
 
@@ -89,7 +91,7 @@ export async function saveBranchConfigs(branches: BranchConfig[]) {
         .from("custom_events")
         .insert({
           name: BRANCH_EVENT_NAME,
-          content: JSON.stringify(branches),
+          content: JSON.stringify(sanitizedBranches),
           event_date: "2000-01-01",
           created_by: profile?.id,
         });

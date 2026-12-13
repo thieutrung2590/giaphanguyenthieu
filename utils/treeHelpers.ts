@@ -27,7 +27,8 @@ export interface HiddenBranchStats {
 
 export interface InteractiveTreeOptions {
   maleOnlyMode: boolean;
-  isExpandedSubtree: boolean;
+  isDirectExpanded: boolean;
+  isRevealedLeaf?: boolean;
 }
 
 /**
@@ -117,10 +118,11 @@ export function getFilteredTreeData(
 }
 
 /**
- * Lấy dữ liệu node cho chế độ tương tác Trục Nam / Bung nhánh.
- * - Nếu đang ở chế độ chỉ Nam và node chưa thuộc nhánh đang bung:
- *   ẩn toàn bộ vợ/chồng và chỉ giữ các con có giới tính nam.
- * - Ngược lại: trả về đầy đủ vợ/chồng và con cái theo bộ lọc thủ công.
+ * Lấy dữ liệu node cho chế độ tương tác Trục Nam / Bung 1 cấp (vợ & con trực tiếp).
+ * - Nếu tắt chế độ chỉ Nam (`!maleOnlyMode`): trả về đầy đủ theo `filters`.
+ * - Nếu node đang được bấm bung (`isDirectExpanded`): trả về đầy đủ vợ/chồng và tất cả con trực tiếp.
+ * - Nếu là con gái vừa hiện ra nhờ cha đang bung (`isRevealedLeaf`): giữ làm lá, không bung chồng hay cháu ngoại.
+ * - Mặc định trục Nam: ẩn vợ/chồng và chỉ giữ con trai trực tiếp.
  */
 export function getInteractiveTreeData(
   personId: string,
@@ -130,19 +132,29 @@ export function getInteractiveTreeData(
   options: InteractiveTreeOptions,
 ) {
   const data = getFilteredTreeData(personId, personsMap, adj, filters);
-  if (options.maleOnlyMode && !options.isExpandedSubtree) {
+  if (!options.maleOnlyMode) {
+    return data;
+  }
+  if (options.isDirectExpanded) {
+    return data;
+  }
+  if (options.isRevealedLeaf) {
     return {
       person: data.person,
       spouses: [],
-      children: data.children.filter((c) => c.gender === "male"),
+      children: [],
     };
   }
-  return data;
+  return {
+    person: data.person,
+    spouses: [],
+    children: data.children.filter((c) => c.gender === "male"),
+  };
 }
 
 /**
- * Tính thống kê số thành viên bị ẩn phía sau mỗi node khi ở chế độ Trục Nam
- * (so với khi bung đầy đủ nhánh từ node đó trở xuống).
+ * Tính thống kê số thành viên trực tiếp bị ẩn tại mỗi node ở chế độ Trục Nam
+ * (vợ/chồng trực tiếp và con không phải nam trực tiếp), độ phức tạp O(N).
  */
 export function computeHiddenBranchStatsMap(
   roots: Person[],
@@ -160,16 +172,7 @@ export function computeHiddenBranchStatsMap(
     if (allReachableNodes.has(currId) || !personsMap.has(currId)) continue;
     allReachableNodes.add(currId);
 
-    const filtered = getFilteredTreeData(currId, personsMap, adj, filters);
-    for (const child of filtered.children) {
-      if (!allReachableNodes.has(child.id)) {
-        collectQueue.push(child.id);
-      }
-    }
-  }
-
-  for (const nodeId of allReachableNodes) {
-    const directData = getFilteredTreeData(nodeId, personsMap, adj, filters);
+    const directData = getFilteredTreeData(currId, personsMap, adj, filters);
     const hiddenSpousesCount = new Set(
       directData.spouses.map((s) => s.person.id),
     ).size;
@@ -177,55 +180,17 @@ export function computeHiddenBranchStatsMap(
       (c) => c.gender !== "male",
     ).length;
 
-    // 1. Tập các node đã hiển thị sẵn ở trục Nam tính từ nodeId
-    const maleAxisIds = new Set<string>();
-    const maleQueue: string[] = [nodeId];
-    while (maleQueue.length > 0) {
-      const currId = maleQueue.shift()!;
-      if (maleAxisIds.has(currId) || !personsMap.has(currId)) continue;
-      maleAxisIds.add(currId);
-
-      const currFiltered = getFilteredTreeData(currId, personsMap, adj, filters);
-      for (const child of currFiltered.children) {
-        if (child.gender === "male" && !maleAxisIds.has(child.id)) {
-          maleQueue.push(child.id);
-        }
-      }
-    }
-
-    // 2. Duyệt toàn bộ nhánh đầy đủ từ nodeId để đếm các người mới hiện ra (không trùng lặp)
-    const hiddenPersonIds = new Set<string>();
-    const visitedSubtree = new Set<string>();
-    const fullQueue: string[] = [nodeId];
-
-    while (fullQueue.length > 0) {
-      const currId = fullQueue.shift()!;
-      if (visitedSubtree.has(currId) || !personsMap.has(currId)) continue;
-      visitedSubtree.add(currId);
-
-      const currFiltered = getFilteredTreeData(currId, personsMap, adj, filters);
-
-      for (const spouse of currFiltered.spouses) {
-        if (!maleAxisIds.has(spouse.person.id)) {
-          hiddenPersonIds.add(spouse.person.id);
-        }
-      }
-
-      for (const child of currFiltered.children) {
-        if (!maleAxisIds.has(child.id)) {
-          hiddenPersonIds.add(child.id);
-        }
-        if (!visitedSubtree.has(child.id)) {
-          fullQueue.push(child.id);
-        }
-      }
-    }
-
-    statsMap.set(nodeId, {
+    statsMap.set(currId, {
       hiddenSpousesCount,
       hiddenDaughtersCount,
-      totalHiddenCount: hiddenPersonIds.size,
+      totalHiddenCount: hiddenSpousesCount + hiddenDaughtersCount,
     });
+
+    for (const child of directData.children) {
+      if (!allReachableNodes.has(child.id)) {
+        collectQueue.push(child.id);
+      }
+    }
   }
 
   return statsMap;
