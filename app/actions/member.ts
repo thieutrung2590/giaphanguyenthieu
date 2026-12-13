@@ -1,8 +1,9 @@
 "use server";
 
 import { getBranchConfigs, saveBranchConfigs } from "@/app/actions/branch";
+import { CACHE_TAGS } from "@/utils/cache/familyCache";
 import { getProfile, getSupabase } from "@/utils/supabase/queries";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 export async function deleteMemberProfile(memberId: string) {
   const profile = await getProfile();
@@ -61,6 +62,14 @@ export async function deleteMemberProfile(memberId: string) {
   }
 
   // 5. Revalidate and return success
+  revalidateTag(CACHE_TAGS.PERSONS, { expire: 0 });
+  revalidateTag(CACHE_TAGS.RELATIONSHIPS, { expire: 0 });
+  revalidateTag(CACHE_TAGS.BRANCHES, { expire: 0 });
+  revalidatePath("/dashboard");
   revalidatePath("/dashboard/members");
+  revalidatePath("/dashboard/events");
+  revalidatePath("/dashboard/stats");
+  revalidatePath("/dashboard/kinship");
+  revalidatePath("/dashboard/lineage");
   return { success: true };
 }

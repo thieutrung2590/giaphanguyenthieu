@@ -12,32 +12,143 @@ import React, {
 import { usePanZoom } from "@/hooks/usePanZoom";
 import { Person, Relationship } from "@/types";
 import {
+  AdjacencyLists,
   buildAdjacencyLists,
   computeHiddenBranchStatsMap,
+  getFilteredTreeData,
   getInteractiveTreeData,
   HiddenBranchStats,
+  SpouseData,
   TreeFilterOptions,
 } from "@/utils/treeHelpers";
 import { X } from "lucide-react";
-import { useDashboard } from "./DashboardContext";
+import {
+  TreeDensity,
+  useDashboardActions,
+  useDashboardView,
+} from "./DashboardContext";
 import FamilyNodeCard from "./FamilyNodeCard";
 import TreeToolbar from "./TreeToolbar";
+import "./family-tree.css";
+
+type DepthLimit = 5 | 7 | 10 | null;
+
+const DEPTH_OPTIONS: { value: DepthLimit; label: string }[] = [
+  { value: 5, label: "5 đời" },
+  { value: 7, label: "7 đời" },
+  { value: 10, label: "10 đời" },
+  { value: null, label: "Tất cả" },
+];
+
+interface TreeNodeData {
+  person: Person;
+  spouses: SpouseData[];
+  level: number;
+  isDirectExpanded: boolean;
+  isRevealedLeaf: boolean;
+  hiddenStats: HiddenBranchStats | null;
+  depthCutChildrenCount: number;
+  children: TreeNodeData[];
+}
+
+const FamilyTreeNode = React.memo(function FamilyTreeNode({
+  node,
+  density,
+  onToggleBranch,
+  onOpenDetail,
+  onExpandDepth,
+}: {
+  node: TreeNodeData;
+  density: TreeDensity;
+  onToggleBranch?: (personId: string) => void;
+  onOpenDetail: (personId: string) => void;
+  onExpandDepth: () => void;
+}) {
+  return (
+    <li data-expanded-branch={node.isDirectExpanded ? "true" : undefined}>
+      <div
+        className="node-container inline-flex flex-col items-center"
+        data-level={node.level}
+        data-person-id={node.person.id}
+      >
+        <FamilyNodeCard
+          person={node.person}
+          spouses={node.spouses}
+          level={node.level}
+          density={density}
+          isBranchExpandedRoot={node.isDirectExpanded}
+          isInsideExpandedBranch={node.isRevealedLeaf}
+          hiddenStats={node.hiddenStats}
+          depthCutChildrenCount={node.depthCutChildrenCount}
+          onToggleBranch={onToggleBranch}
+          onOpenDetail={onOpenDetail}
+          onExpandDepth={onExpandDepth}
+        />
+      </div>
+
+      {node.children.length > 0 && (
+        <ul>
+          {node.children.map((child) => (
+            <FamilyTreeNode
+              key={child.person.id}
+              node={child}
+              density={density}
+              onToggleBranch={onToggleBranch}
+              onOpenDetail={onOpenDetail}
+              onExpandDepth={onExpandDepth}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+});
+
+const MemoizedTreeCanvas = React.memo(function MemoizedTreeCanvas({
+  treeRoots,
+  density,
+  onToggleBranch,
+  onOpenDetail,
+  onExpandDepth,
+}: {
+  treeRoots: TreeNodeData[];
+  density: TreeDensity;
+  onToggleBranch?: (personId: string) => void;
+  onOpenDetail: (personId: string) => void;
+  onExpandDepth: () => void;
+}) {
+  return (
+    <ul>
+      {treeRoots.map((rootNode) => (
+        <FamilyTreeNode
+          key={rootNode.person.id}
+          node={rootNode}
+          density={density}
+          onToggleBranch={onToggleBranch}
+          onOpenDetail={onOpenDetail}
+          onExpandDepth={onExpandDepth}
+        />
+      ))}
+    </ul>
+  );
+});
 
 export default function FamilyTree({
   personsMap,
   relationships,
   roots,
   canEdit,
+  adj: providedAdj,
 }: {
   personsMap: Map<string, Person>;
   relationships: Relationship[];
   roots: Person[];
   canEdit?: boolean;
+  adj?: AdjacencyLists;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sizerRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
-  const scaleRef = useRef(1);
   const anchorRef = useRef<{
     personId: string;
     prevLeft: number;
@@ -53,9 +164,11 @@ export default function FamilyTree({
 
   const [maleOnlyMode, setMaleOnlyMode] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  const [maxDepth, setMaxDepth] = useState<DepthLimit>(null);
+  const [isDepthHintDismissed, setIsDepthHintDismissed] = useState(false);
 
-  const { treeDensity, setMemberModalId } = useDashboard();
+  const { treeDensity } = useDashboardView();
+  const { setMemberModalId } = useDashboardActions();
 
   // Tự động reset nhánh đang bung về null khi đổi roots (không cần setState trong useEffect)
   const rootsKey = useMemo(() => roots.map((r) => r.id).join(","), [roots]);
@@ -84,8 +197,7 @@ export default function FamilyTree({
 
   const {
     scale,
-    isPressed,
-    isDragging,
+    scaleRef,
     fitToContainer,
     handlers: {
       handleMouseDown,
@@ -97,42 +209,190 @@ export default function FamilyTree({
       handleResetZoom,
       handleWheel,
     },
-  } = usePanZoom(containerRef);
+  } = usePanZoom(containerRef, exportRef, sizerRef);
 
-  // Đo kích thước tự nhiên (unscaled) của #export-container để sizer bọc ngoài luôn khớp khi zoom
+  const adj = useMemo(
+    () => providedAdj ?? buildAdjacencyLists(relationships, personsMap),
+    [providedAdj, relationships, personsMap],
+  );
+
+  const filters: TreeFilterOptions = useMemo(
+    () => ({
+      hideDaughtersInLaw,
+      hideSonsInLaw,
+      hideDaughters,
+      hideSons,
+      hideMales,
+      hideFemales,
+    }),
+    [
+      hideDaughtersInLaw,
+      hideSonsInLaw,
+      hideDaughters,
+      hideSons,
+      hideMales,
+      hideFemales,
+    ],
+  );
+
+  const hiddenStatsMap = useMemo(() => {
+    if (!maleOnlyMode) return new Map<string, HiddenBranchStats>();
+    return computeHiddenBranchStatsMap(roots, personsMap, adj, filters);
+  }, [maleOnlyMode, roots, personsMap, adj, filters]);
+
+  // Xây dựng cấu trúc cây đã chuẩn hóa trong useMemo (1 Set backtracking, không clone Set)
+  const effectiveMaxDepth = maleOnlyMode ? null : maxDepth;
+
+  const { treeRoots, fullTreeNodeCount } = useMemo(() => {
+    const countSubtree = (
+      personId: string,
+      activePath: Set<string>,
+    ): number => {
+      if (activePath.has(personId) || !personsMap.has(personId)) return 0;
+      activePath.add(personId);
+      const data = getFilteredTreeData(personId, personsMap, adj, filters);
+      let count = 1;
+      for (const child of data.children) {
+        count += countSubtree(child.id, activePath);
+      }
+      activePath.delete(personId);
+      return count;
+    };
+
+    const buildTreeNode = (
+      personId: string,
+      activePath: Set<string>,
+      level: number,
+      isRevealedDaughter: boolean,
+    ): { node: TreeNodeData; count: number } | null => {
+      if (activePath.has(personId) || !personsMap.has(personId)) return null;
+
+      const isDirectExpanded = maleOnlyMode && expandedBranchId === personId;
+      const isRevealedLeaf =
+        maleOnlyMode && isRevealedDaughter && !isDirectExpanded;
+
+      const data = getInteractiveTreeData(personId, personsMap, adj, filters, {
+        maleOnlyMode,
+        isDirectExpanded,
+        isRevealedLeaf,
+      });
+      if (!data.person) return null;
+
+      activePath.add(personId);
+      let subtreeCount = 1;
+
+      const hiddenStats =
+        maleOnlyMode && !isRevealedLeaf
+          ? (hiddenStatsMap.get(personId) ?? null)
+          : null;
+
+      const isAtDepthBoundary =
+        effectiveMaxDepth !== null &&
+        level + 1 >= effectiveMaxDepth &&
+        data.children.length > 0;
+
+      let depthCutChildrenCount = 0;
+      const children: TreeNodeData[] = [];
+
+      if (isAtDepthBoundary) {
+        for (const child of data.children) {
+          depthCutChildrenCount += countSubtree(child.id, activePath);
+        }
+        subtreeCount += depthCutChildrenCount;
+      } else {
+        for (const child of data.children) {
+          const childIsRevealedDaughter =
+            maleOnlyMode && isDirectExpanded && child.gender !== "male";
+          const built = buildTreeNode(
+            child.id,
+            activePath,
+            level + 1,
+            childIsRevealedDaughter,
+          );
+          if (built) {
+            children.push(built.node);
+            subtreeCount += built.count;
+          }
+        }
+      }
+
+      activePath.delete(personId);
+
+      return {
+        node: {
+          person: data.person,
+          spouses: data.spouses,
+          level,
+          isDirectExpanded,
+          isRevealedLeaf,
+          hiddenStats,
+          depthCutChildrenCount,
+          children,
+        },
+        count: subtreeCount,
+      };
+    };
+
+    const activePath = new Set<string>();
+    const builtRoots: TreeNodeData[] = [];
+    let totalCount = 0;
+    for (const root of roots) {
+      const built = buildTreeNode(root.id, activePath, 0, false);
+      if (built) {
+        builtRoots.push(built.node);
+        totalCount += built.count;
+      }
+    }
+
+    return {
+      treeRoots: builtRoots,
+      fullTreeNodeCount: totalCount,
+    };
+  }, [
+    roots,
+    personsMap,
+    adj,
+    filters,
+    maleOnlyMode,
+    expandedBranchId,
+    hiddenStatsMap,
+    effectiveMaxDepth,
+  ]);
+
+  // Cập nhật trực tiếp kích thước sizerRef & transform trong ResizeObserver (không setState gây re-render)
+  const syncSizerDimensions = useCallback(() => {
+    const el = exportRef.current;
+    const sizer = sizerRef.current;
+    if (!el || !sizer) return;
+
+    const currentScale = scaleRef.current;
+    el.style.transform = `scale(${currentScale})`;
+
+    const width = el.offsetWidth;
+    const height = el.offsetHeight;
+    if (width > 0 && height > 0) {
+      sizer.style.width = `${width * currentScale}px`;
+      sizer.style.height = `${height * currentScale}px`;
+      sizer.style.overflow = "hidden";
+    }
+  }, [scaleRef]);
+
   useEffect(() => {
     const el = exportRef.current;
     if (!el) return;
 
-    const updateSize = () => {
-      const width = el.offsetWidth;
-      const height = el.offsetHeight;
-      setNaturalSize((prev) =>
-        prev.width === width && prev.height === height
-          ? prev
-          : { width, height },
-      );
-    };
-
-    updateSize();
+    syncSizerDimensions();
 
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateSize);
+    const observer = new ResizeObserver(syncSizerDimensions);
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [
-    roots,
-    treeDensity,
-    maleOnlyMode,
-    expandedBranchId,
-    hideDaughtersInLaw,
-    hideSonsInLaw,
-    hideDaughters,
-    hideSons,
-    hideMales,
-    hideFemales,
-  ]);
+  }, [syncSizerDimensions]);
+
+  useLayoutEffect(() => {
+    syncSizerDimensions();
+  }, [treeRoots, treeDensity, syncSizerDimensions]);
 
   // Căn giữa ngang khi khởi tạo hoặc đổi gốc cây
   useEffect(() => {
@@ -167,25 +427,14 @@ export default function FamilyTree({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFullscreen]);
 
-  useEffect(() => {
-    scaleRef.current = scale;
-  }, [scale]);
-
-  // Neo vị trí cuộn chống giật sau khi bung/thu nhánh hoặc chuyển chế độ
+  // Neo vị trí cuộn chống giật sau khi bung/thu nhánh, chuyển chế độ hoặc đổi độ sâu
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
     const container = containerRef.current;
     if (!anchor || !container) return;
     anchorRef.current = null;
 
-    if (sizerRef.current && exportRef.current) {
-      const w = exportRef.current.offsetWidth;
-      const h = exportRef.current.offsetHeight;
-      if (w > 0 && h > 0) {
-        sizerRef.current.style.width = `${w * scaleRef.current}px`;
-        sizerRef.current.style.height = `${h * scaleRef.current}px`;
-      }
-    }
+    syncSizerDimensions();
 
     const escapedId =
       typeof CSS !== "undefined" && typeof CSS.escape === "function"
@@ -199,36 +448,7 @@ export default function FamilyTree({
     const deltaY = rect.top - anchor.prevTop;
     container.scrollLeft += deltaX;
     container.scrollTop += deltaY;
-  }, [expandedBranchId, maleOnlyMode]);
-
-  const adj = useMemo(
-    () => buildAdjacencyLists(relationships, personsMap),
-    [relationships, personsMap],
-  );
-
-  const filters: TreeFilterOptions = useMemo(
-    () => ({
-      hideDaughtersInLaw,
-      hideSonsInLaw,
-      hideDaughters,
-      hideSons,
-      hideMales,
-      hideFemales,
-    }),
-    [
-      hideDaughtersInLaw,
-      hideSonsInLaw,
-      hideDaughters,
-      hideSons,
-      hideMales,
-      hideFemales,
-    ],
-  );
-
-  const hiddenStatsMap = useMemo(() => {
-    if (!maleOnlyMode) return new Map<string, HiddenBranchStats>();
-    return computeHiddenBranchStatsMap(roots, personsMap, adj, filters);
-  }, [maleOnlyMode, roots, personsMap, adj, filters]);
+  }, [expandedBranchId, maleOnlyMode, maxDepth, syncSizerDimensions]);
 
   const captureAnchor = useCallback((personId: string) => {
     if (!containerRef.current) return;
@@ -266,10 +486,20 @@ export default function FamilyTree({
       setMaleOnlyMode(next);
       if (!next) {
         setExpandedBranchId(null);
+      } else {
+        setMaxDepth(null);
       }
     },
     [captureAnchor, expandedBranchId, roots, setExpandedBranchId],
   );
+
+  const handleExpandDepth = useCallback(() => {
+    setMaxDepth((prev) => {
+      if (prev === 5) return 7;
+      if (prev === 7) return 10;
+      return null;
+    });
+  }, []);
 
   const handleFitToScreen = useCallback(() => {
     if (exportRef.current) {
@@ -277,81 +507,19 @@ export default function FamilyTree({
         exportRef.current.offsetWidth,
         exportRef.current.offsetHeight,
       );
-    } else if (naturalSize.width > 0 && naturalSize.height > 0) {
-      fitToContainer(naturalSize.width, naturalSize.height);
     }
-  }, [fitToContainer, naturalSize.width, naturalSize.height]);
+  }, [fitToContainer]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    setIsFullscreen((prev) => !prev);
+  }, []);
 
   const expandedPerson =
     maleOnlyMode && expandedBranchId ? personsMap.get(expandedBranchId) : null;
 
-  // Render đệ quy node với cycle guard (chỉ bung 1 cấp vợ & con trực tiếp)
-  const renderTreeNode = (
-    personId: string,
-    visited: Set<string> = new Set(),
-    level: number = 0,
-    isRevealedDaughter: boolean = false,
-  ): React.ReactNode => {
-    if (visited.has(personId)) return null;
-    visited.add(personId);
-
-    const isDirectExpanded = maleOnlyMode && expandedBranchId === personId;
-    const isRevealedLeaf =
-      maleOnlyMode && isRevealedDaughter && !isDirectExpanded;
-
-    const data = getInteractiveTreeData(personId, personsMap, adj, filters, {
-      maleOnlyMode,
-      isDirectExpanded,
-      isRevealedLeaf,
-    });
-    if (!data.person) return null;
-
-    const hiddenStats =
-      maleOnlyMode && !isRevealedLeaf
-        ? (hiddenStatsMap.get(personId) ?? null)
-        : null;
-
-    return (
-      <li data-expanded-branch={isDirectExpanded ? "true" : undefined}>
-        <div
-          className="node-container inline-flex flex-col items-center"
-          data-level={level}
-          data-person-id={personId}
-        >
-          <FamilyNodeCard
-            person={data.person}
-            spouses={data.spouses}
-            level={level}
-            density={treeDensity}
-            isBranchExpandedRoot={isDirectExpanded}
-            isInsideExpandedBranch={isRevealedLeaf}
-            hiddenStats={hiddenStats}
-            onToggleBranch={maleOnlyMode ? handleToggleBranch : undefined}
-            onOpenDetail={setMemberModalId}
-          />
-        </div>
-
-        {data.children.length > 0 && (
-          <ul>
-            {data.children.map((child) => {
-              const childIsRevealedDaughter =
-                maleOnlyMode && isDirectExpanded && child.gender !== "male";
-              return (
-                <React.Fragment key={child.id}>
-                  {renderTreeNode(
-                    child.id,
-                    new Set(visited),
-                    level + 1,
-                    childIsRevealedDaughter,
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </ul>
-        )}
-      </li>
-    );
-  };
+  const showDepthSuggestionBar =
+    !maleOnlyMode &&
+    (maxDepth !== null || (fullTreeNodeCount > 200 && !isDepthHintDismissed));
 
   if (roots.length === 0) {
     return (
@@ -370,7 +538,7 @@ export default function FamilyTree({
     maleOnlyMode,
     onToggleMaleOnlyMode: handleToggleMaleOnlyMode,
     isFullscreen,
-    onToggleFullscreen: () => setIsFullscreen((prev) => !prev),
+    onToggleFullscreen: handleToggleFullscreen,
     hideDaughtersInLaw,
     setHideDaughtersInLaw,
     hideSonsInLaw,
@@ -391,7 +559,7 @@ export default function FamilyTree({
       className={
         isFullscreen
           ? "fixed inset-0 z-50 bg-stone-50 flex flex-col"
-          : "w-full h-[calc(100vh-215px)] min-h-[500px] relative border-t border-stone-200/70 flex flex-col"
+          : "w-full h-[calc(100vh-140px)] min-h-[520px] relative flex flex-col"
       }
     >
       {isFullscreen ? (
@@ -414,7 +582,7 @@ export default function FamilyTree({
       {/* Khu vực khung nhìn chính */}
       <div className="relative flex-1 min-h-0">
         {/* Thanh trạng thái gọn góc trên trái canvas */}
-        {maleOnlyMode && (
+        {maleOnlyMode ? (
           <div className="tree-hide-on-export absolute top-2.5 left-3 z-20 pointer-events-none max-w-[calc(100%-24px)]">
             {expandedPerson ? (
               <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50/95 border border-amber-300/80 text-amber-900 text-xs font-medium shadow-sm backdrop-blur-sm">
@@ -442,11 +610,49 @@ export default function FamilyTree({
               </div>
             )}
           </div>
-        )}
+        ) : showDepthSuggestionBar ? (
+          <div className="tree-hide-on-export absolute top-2.5 left-3 z-20 pointer-events-none max-w-[calc(100%-24px)]">
+            <div className="pointer-events-auto inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 border border-stone-200/80 text-stone-700 text-[11px] font-medium shadow-sm backdrop-blur-sm">
+              <span className="text-stone-500 hidden sm:inline">
+                {maxDepth !== null
+                  ? `Đang giới hạn ${maxDepth} đời:`
+                  : `Cây lớn (${fullTreeNodeCount} thẻ):`}
+              </span>
+              {DEPTH_OPTIONS.map((opt) => {
+                const isActive = maxDepth === opt.value;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setMaxDepth(opt.value)}
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold transition-colors ${
+                      isActive
+                        ? "bg-amber-600 text-white shadow-2xs"
+                        : "bg-stone-100 hover:bg-stone-200 text-stone-700"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+              {maxDepth === null && (
+                <button
+                  type="button"
+                  onClick={() => setIsDepthHintDismissed(true)}
+                  title="Đóng gợi ý"
+                  aria-label="Đóng gợi ý giới hạn đời"
+                  className="ml-0.5 p-0.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
 
         <div
           ref={containerRef}
-          className={`w-full h-full overflow-auto bg-stone-50 custom-scrollbar ${isPressed ? "cursor-grabbing" : "cursor-grab"}`}
+          className="w-full h-full overflow-auto bg-stone-50 custom-scrollbar cursor-grab"
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}
@@ -454,150 +660,24 @@ export default function FamilyTree({
           onClickCapture={handleClickCapture}
           onDragStart={(e) => e.preventDefault()}
         >
-          <style
-            dangerouslySetInnerHTML={{
-              __html: `
-                .css-tree {
-                  --tree-v-gap: 16px;
-                  --tree-h-pad: 4px;
-                  --tree-line-radius: 8px;
-                }
-                .css-tree[data-density="compact"] {
-                  --tree-v-gap: 16px;
-                  --tree-h-pad: 4px;
-                  --tree-line-radius: 8px;
-                }
-                .css-tree[data-density="minimal"] {
-                  --tree-v-gap: 12px;
-                  --tree-h-pad: 3px;
-                  --tree-line-radius: 6px;
-                }
-                .css-tree[data-density="standard"] {
-                  --tree-v-gap: 22px;
-                  --tree-h-pad: 6px;
-                  --tree-line-radius: 10px;
-                }
-
-                .css-tree ul {
-                  padding-top: var(--tree-v-gap);
-                  position: relative;
-                  display: flex;
-                  justify-content: center;
-                  padding-left: 0;
-                  user-select: none;
-                }
-
-                .css-tree li {
-                  text-align: center;
-                  list-style-type: none;
-                  position: relative;
-                  padding: var(--tree-v-gap) var(--tree-h-pad) 0 var(--tree-h-pad);
-                }
-
-                /* Đường nối giữa các node */
-                .css-tree li::before,
-                .css-tree li::after {
-                  content: '';
-                  position: absolute;
-                  top: 0;
-                  right: 50%;
-                  border-top: 1.5px solid #d6d3d1;
-                  width: 50%;
-                  height: var(--tree-v-gap);
-                }
-                .css-tree li::after {
-                  right: auto;
-                  left: 50%;
-                  border-left: 1.5px solid #d6d3d1;
-                }
-
-                .css-tree li:only-child::after {
-                  display: none;
-                }
-                .css-tree li:only-child::before {
-                  content: '';
-                  position: absolute;
-                  top: 0;
-                  left: 50%;
-                  border-left: 1.5px solid #d6d3d1;
-                  width: 0;
-                  height: var(--tree-v-gap);
-                }
-
-                .css-tree ul:first-child > li {
-                  padding-top: 0;
-                }
-                .css-tree ul:first-child > li::before {
-                  display: none;
-                }
-
-                .css-tree li:first-child::before,
-                .css-tree li:last-child::after {
-                  border: 0 none;
-                }
-
-                .css-tree li:last-child::before {
-                  border-right: 1.5px solid #d6d3d1;
-                  border-radius: 0 var(--tree-line-radius) 0 0;
-                }
-                .css-tree li:first-child::after {
-                  border-radius: var(--tree-line-radius) 0 0 0;
-                }
-
-                .css-tree ul ul::before {
-                  content: '';
-                  position: absolute;
-                  top: 0;
-                  left: 50%;
-                  border-left: 1.5px solid #d6d3d1;
-                  width: 0;
-                  height: var(--tree-v-gap);
-                }
-
-                /* Nhấn màu đường nối đúng 1 tầng từ người đang bấm xuống hàng con trực tiếp */
-                .css-tree li[data-expanded-branch="true"] > ul::before,
-                .css-tree li[data-expanded-branch="true"] > ul > li::before,
-                .css-tree li[data-expanded-branch="true"] > ul > li::after {
-                  border-color: rgba(245, 158, 11, 0.65);
-                }
-
-                .css-tree.exporting .tree-hide-on-export {
-                  display: none !important;
-                }
-              `,
-            }}
-          />
-
           {/* Sizer wrapper giữ scrollbox khớp chính xác kích thước sau scale */}
-          <div
-            ref={sizerRef}
-            className={`mx-auto relative ${naturalSize.width ? "overflow-hidden" : ""}`}
-            style={{
-              width: naturalSize.width
-                ? `${naturalSize.width * scale}px`
-                : "max-content",
-              height: naturalSize.height
-                ? `${naturalSize.height * scale}px`
-                : "auto",
-            }}
-          >
+          <div ref={sizerRef} className="mx-auto relative">
             <div
               ref={exportRef}
               id="export-container"
               data-density={treeDensity}
-              className={`w-max p-5 pt-11 sm:p-6 sm:pt-11 css-tree transition-opacity duration-200 ${isDragging ? "opacity-90" : ""}`}
+              className="w-max p-5 pt-11 sm:p-6 sm:pt-11 css-tree css-tree-canvas transition-opacity duration-200"
               style={{
-                transform: `scale(${scale})`,
                 transformOrigin: "top left",
               }}
             >
-              <ul>
-                {roots.map((root) => (
-                  <React.Fragment key={root.id}>
-                    {renderTreeNode(root.id)}
-                  </React.Fragment>
-                ))}
-              </ul>
+              <MemoizedTreeCanvas
+                treeRoots={treeRoots}
+                density={treeDensity}
+                onToggleBranch={maleOnlyMode ? handleToggleBranch : undefined}
+                onOpenDetail={setMemberModalId}
+                onExpandDepth={handleExpandDepth}
+              />
             </div>
           </div>
         </div>

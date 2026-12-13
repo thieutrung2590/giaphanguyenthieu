@@ -1,5 +1,7 @@
 "use client";
 
+import { invalidateFamilyCache } from "@/app/actions/cache";
+import { CACHE_TAGS } from "@/utils/cache/cacheTags";
 import { CustomEventRecord } from "@/utils/eventHelpers";
 import { createClient } from "@/utils/supabase/client";
 import { AnimatePresence, motion, Variants } from "framer-motion";
@@ -193,6 +195,7 @@ export default function CustomEventModal({
 
       if (resultError) throw resultError;
 
+      await invalidateFamilyCache([CACHE_TAGS.EVENTS]);
       onSuccess();
       onClose();
     } catch (err) {
@@ -222,6 +225,7 @@ export default function CustomEventModal({
 
       if (err) throw err;
 
+      await invalidateFamilyCache([CACHE_TAGS.EVENTS]);
       onSuccess();
       onClose();
     } catch (err) {

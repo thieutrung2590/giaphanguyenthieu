@@ -1,9 +1,7 @@
 "use client";
 
 import { BranchConfig } from "@/types";
-import { motion } from "framer-motion";
 import { Crown, GitBranch, Settings } from "lucide-react";
-import React from "react";
 
 interface BranchNavBarProps {
   branches: BranchConfig[];
@@ -27,21 +25,14 @@ export default function BranchNavBar({
         {/* Nút Toàn phả hệ */}
         <button
           onClick={() => onSelectBranch(null)}
-          className={`relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 border shadow-xs ${
+          className={`relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 border shadow-xs ${
             selectedBranchId === null
-              ? "bg-amber-800 text-white border-amber-900 shadow-amber-900/20"
+              ? "bg-amber-800 text-white border-amber-900 shadow-amber-900/20 ring-2 ring-amber-500/40"
               : "bg-white/80 text-stone-700 border-stone-200/80 hover:bg-stone-100 hover:text-stone-900"
           }`}
         >
           <Crown className={`size-3.5 sm:size-4 ${selectedBranchId === null ? "text-amber-200" : "text-amber-600"}`} />
           <span>Toàn Dòng Họ</span>
-          {selectedBranchId === null && (
-            <motion.div
-              layoutId="activeBranchIndicator"
-              className="absolute inset-0 rounded-full border-2 border-amber-500/40 pointer-events-none"
-              transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            />
-          )}
         </button>
 
         {/* Danh sách 4 cành */}
@@ -53,9 +44,9 @@ export default function BranchNavBar({
             <button
               key={branch.id}
               onClick={() => onSelectBranch(branch.id)}
-              className={`relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 border shadow-xs ${
+              className={`relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 border shadow-xs ${
                 isSelected
-                  ? "bg-emerald-800 text-white border-emerald-900 shadow-emerald-900/20"
+                  ? "bg-emerald-800 text-white border-emerald-900 shadow-emerald-900/20 ring-2 ring-emerald-500/40"
                   : "bg-white/80 text-stone-700 border-stone-200/80 hover:bg-stone-100 hover:text-stone-900"
               }`}
             >
@@ -71,14 +62,6 @@ export default function BranchNavBar({
                 }`}
                 title={hasHead ? "Đã có dữ liệu" : "Chưa có dữ liệu"}
               />
-
-              {isSelected && (
-                <motion.div
-                  layoutId="activeBranchIndicator"
-                  className="absolute inset-0 rounded-full border-2 border-emerald-500/40 pointer-events-none"
-                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                />
-              )}
             </button>
           );
         })}

@@ -47,8 +47,8 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': response.headers.get('Content-Type') || 'image/jpeg',
-        // Lưu cache 24 giờ phù hợp với token
-        'Cache-Control': 'public, max-age=86400',
+        // Lưu cache 12 giờ theo bucket ký số cố định, tránh lộ qua shared CDN
+        'Cache-Control': 'private, max-age=43200, immutable',
       },
     });
   } catch (error) {

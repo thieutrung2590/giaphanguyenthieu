@@ -1,6 +1,7 @@
 'use server'
 
-import { revalidatePath } from 'next/cache';
+import { CACHE_TAGS } from '@/utils/cache/familyCache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { getIsAdmin, getSupabase } from '@/utils/supabase/queries';
 import { put, del } from '@vercel/blob';
 
@@ -59,6 +60,7 @@ export async function uploadPhotoAction(formData: FormData) {
     }
 
     // Làm mới giao diện
+    revalidateTag(CACHE_TAGS.PHOTOS, { expire: 0 });
     revalidatePath('/dashboard/photos');
     return { success: true };
 
@@ -95,6 +97,7 @@ export async function deletePhotoAction(id: string, url: string) {
     }
 
     // Làm mới giao diện
+    revalidateTag(CACHE_TAGS.PHOTOS, { expire: 0 });
     revalidatePath('/dashboard/photos');
     return { success: true };
 

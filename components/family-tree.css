@@ -1,0 +1,122 @@
+.css-tree {
+  --tree-v-gap: 16px;
+  --tree-h-pad: 4px;
+  --tree-line-radius: 8px;
+}
+
+.css-tree[data-density="compact"] {
+  --tree-v-gap: 16px;
+  --tree-h-pad: 4px;
+  --tree-line-radius: 8px;
+}
+
+.css-tree[data-density="minimal"] {
+  --tree-v-gap: 12px;
+  --tree-h-pad: 3px;
+  --tree-line-radius: 6px;
+}
+
+.css-tree[data-density="standard"] {
+  --tree-v-gap: 22px;
+  --tree-h-pad: 6px;
+  --tree-line-radius: 10px;
+}
+
+.css-tree-canvas {
+  will-change: transform;
+}
+
+.css-tree .node-container {
+  contain: layout style;
+}
+
+.css-tree ul {
+  padding-top: var(--tree-v-gap);
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-left: 0;
+  user-select: none;
+}
+
+.css-tree li {
+  text-align: center;
+  list-style-type: none;
+  position: relative;
+  padding: var(--tree-v-gap) var(--tree-h-pad) 0 var(--tree-h-pad);
+}
+
+/* Đường nối giữa các node */
+.css-tree li::before,
+.css-tree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  border-top: 1.5px solid #d6d3d1;
+  width: 50%;
+  height: var(--tree-v-gap);
+}
+
+.css-tree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1.5px solid #d6d3d1;
+}
+
+.css-tree li:only-child::after {
+  display: none;
+}
+
+.css-tree li:only-child::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-left: 1.5px solid #d6d3d1;
+  width: 0;
+  height: var(--tree-v-gap);
+}
+
+.css-tree ul:first-child > li {
+  padding-top: 0;
+}
+
+.css-tree ul:first-child > li::before {
+  display: none;
+}
+
+.css-tree li:first-child::before,
+.css-tree li:last-child::after {
+  border: 0 none;
+}
+
+.css-tree li:last-child::before {
+  border-right: 1.5px solid #d6d3d1;
+  border-radius: 0 var(--tree-line-radius) 0 0;
+}
+
+.css-tree li:first-child::after {
+  border-radius: var(--tree-line-radius) 0 0 0;
+}
+
+.css-tree ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-left: 1.5px solid #d6d3d1;
+  width: 0;
+  height: var(--tree-v-gap);
+}
+
+/* Nhấn màu đường nối đúng 1 tầng từ người đang bấm xuống hàng con trực tiếp */
+.css-tree li[data-expanded-branch="true"] > ul::before,
+.css-tree li[data-expanded-branch="true"] > ul > li::before,
+.css-tree li[data-expanded-branch="true"] > ul > li::after {
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.css-tree.exporting .tree-hide-on-export {
+  display: none !important;
+}

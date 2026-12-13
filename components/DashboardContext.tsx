@@ -1,31 +1,89 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { ViewMode } from "./ViewToggle";
 
 export type TreeDensity = "compact" | "standard" | "minimal";
 
-interface DashboardState {
-  memberModalId: string | null;
+export interface DashboardActions {
   setMemberModalId: (id: string | null) => void;
-  showCreateMember: boolean;
   setShowCreateMember: (show: boolean) => void;
-  showAvatar: boolean;
   setShowAvatar: (show: boolean) => void;
-  view: ViewMode;
   setView: (view: ViewMode) => void;
-  rootId: string | null;
   setRootId: (id: string | null) => void;
-  branch: number | null;
   setBranch: (branch: number | null) => void;
-  treeDensity: TreeDensity;
   setTreeDensity: (d: TreeDensity) => void;
 }
 
+export interface DashboardModalState {
+  memberModalId: string | null;
+  showCreateMember: boolean;
+}
+
+export interface DashboardViewState {
+  showAvatar: boolean;
+  view: ViewMode;
+  rootId: string | null;
+  branch: number | null;
+  treeDensity: TreeDensity;
+}
+
+export interface DashboardState
+  extends DashboardActions,
+    DashboardModalState,
+    DashboardViewState {}
+
+export const DashboardActionsContext = createContext<
+  DashboardActions | undefined
+>(undefined);
+export const DashboardModalContext = createContext<
+  DashboardModalState | undefined
+>(undefined);
+export const DashboardViewContext = createContext<
+  DashboardViewState | undefined
+>(undefined);
+
+// Legacy unified context kept for backwards compatibility
 export const DashboardContext = createContext<DashboardState | undefined>(
   undefined,
 );
+
+const NOOP_ACTIONS: DashboardActions = {
+  setMemberModalId: () => {},
+  setShowCreateMember: () => {},
+  setShowAvatar: () => {},
+  setView: () => {},
+  setRootId: () => {},
+  setBranch: () => {},
+  setTreeDensity: () => {},
+};
+
+const DEFAULT_MODAL_STATE: DashboardModalState = {
+  memberModalId: null,
+  showCreateMember: false,
+};
+
+const DEFAULT_VIEW_STATE: DashboardViewState = {
+  showAvatar: true,
+  view: "list",
+  rootId: null,
+  branch: null,
+  treeDensity: "compact",
+};
+
+const FALLBACK_DASHBOARD_STATE: DashboardState = {
+  ...NOOP_ACTIONS,
+  ...DEFAULT_MODAL_STATE,
+  ...DEFAULT_VIEW_STATE,
+};
 
 export function DashboardProvider({
   children,
@@ -93,8 +151,8 @@ export function DashboardProvider({
     syncFromURL();
   }, [searchParams]);
 
-  // Sync to URL silently
-  const updateModalId = (id: string | null) => {
+  // Stable setters synced silently to URL
+  const updateModalId = useCallback((id: string | null) => {
     setMemberModalId(id);
     if (typeof window !== "undefined") {
       const newUrl = new URL(window.location.href);
@@ -105,9 +163,9 @@ export function DashboardProvider({
       }
       window.history.replaceState(null, "", newUrl.toString());
     }
-  };
+  }, []);
 
-  const updateAvatar = (show: boolean) => {
+  const updateAvatar = useCallback((show: boolean) => {
     setShowAvatar(show);
     if (typeof window !== "undefined") {
       const newUrl = new URL(window.location.href);
@@ -118,18 +176,18 @@ export function DashboardProvider({
       }
       window.history.replaceState(null, "", newUrl.toString());
     }
-  };
+  }, []);
 
-  const setView = (v: ViewMode) => {
+  const setView = useCallback((v: ViewMode) => {
     setViewState(v);
     if (typeof window !== "undefined") {
       const newUrl = new URL(window.location.href);
       newUrl.searchParams.set("view", v);
       window.history.replaceState(null, "", newUrl.toString());
     }
-  };
+  }, []);
 
-  const setRootId = (id: string | null) => {
+  const setRootId = useCallback((id: string | null) => {
     setRootIdState(id);
     if (typeof window !== "undefined") {
       const newUrl = new URL(window.location.href);
@@ -140,9 +198,9 @@ export function DashboardProvider({
       }
       window.history.replaceState(null, "", newUrl.toString());
     }
-  };
+  }, []);
 
-  const setBranch = (b: number | null) => {
+  const setBranch = useCallback((b: number | null) => {
     setBranchState(b);
     if (typeof window !== "undefined") {
       const newUrl = new URL(window.location.href);
@@ -153,9 +211,9 @@ export function DashboardProvider({
       }
       window.history.replaceState(null, "", newUrl.toString());
     }
-  };
+  }, []);
 
-  const setTreeDensity = (d: TreeDensity) => {
+  const setTreeDensity = useCallback((d: TreeDensity) => {
     setTreeDensityState(d);
     if (typeof window !== "undefined") {
       const newUrl = new URL(window.location.href);
@@ -166,53 +224,80 @@ export function DashboardProvider({
       }
       window.history.replaceState(null, "", newUrl.toString());
     }
-  };
+  }, []);
+
+  const actionsValue = useMemo<DashboardActions>(
+    () => ({
+      setMemberModalId: updateModalId,
+      setShowCreateMember,
+      setShowAvatar: updateAvatar,
+      setView,
+      setRootId,
+      setBranch,
+      setTreeDensity,
+    }),
+    [updateModalId, updateAvatar, setView, setRootId, setBranch, setTreeDensity],
+  );
+
+  const modalValue = useMemo<DashboardModalState>(
+    () => ({
+      memberModalId,
+      showCreateMember,
+    }),
+    [memberModalId, showCreateMember],
+  );
+
+  const viewValue = useMemo<DashboardViewState>(
+    () => ({
+      showAvatar,
+      view,
+      rootId,
+      branch,
+      treeDensity,
+    }),
+    [showAvatar, view, rootId, branch, treeDensity],
+  );
+
+  const combinedValue = useMemo<DashboardState>(
+    () => ({
+      ...actionsValue,
+      ...modalValue,
+      ...viewValue,
+    }),
+    [actionsValue, modalValue, viewValue],
+  );
 
   return (
-    <DashboardContext.Provider
-      value={{
-        memberModalId,
-        setMemberModalId: updateModalId,
-        showCreateMember,
-        setShowCreateMember,
-        showAvatar,
-        setShowAvatar: updateAvatar,
-        view,
-        setView,
-        rootId,
-        setRootId,
-        branch,
-        setBranch,
-        treeDensity,
-        setTreeDensity,
-      }}
-    >
-      {children}
-    </DashboardContext.Provider>
+    <DashboardActionsContext.Provider value={actionsValue}>
+      <DashboardViewContext.Provider value={viewValue}>
+        <DashboardModalContext.Provider value={modalValue}>
+          <DashboardContext.Provider value={combinedValue}>
+            {children}
+          </DashboardContext.Provider>
+        </DashboardModalContext.Provider>
+      </DashboardViewContext.Provider>
+    </DashboardActionsContext.Provider>
   );
+}
+
+export function useDashboardActions(): DashboardActions {
+  const context = useContext(DashboardActionsContext);
+  return context ?? NOOP_ACTIONS;
+}
+
+export function useDashboardModal(): DashboardModalState {
+  const context = useContext(DashboardModalContext);
+  return context ?? DEFAULT_MODAL_STATE;
+}
+
+export function useDashboardView(): DashboardViewState {
+  const context = useContext(DashboardViewContext);
+  return context ?? DEFAULT_VIEW_STATE;
 }
 
 export function useDashboard(): DashboardState {
   const context = useContext(DashboardContext);
   // Return a safe no-op fallback when used outside DashboardProvider
   // (e.g., on the /dashboard/members/[id] standalone page)
-  if (context === undefined) {
-    return {
-      memberModalId: null,
-      setMemberModalId: () => {},
-      showCreateMember: false,
-      setShowCreateMember: () => {},
-      showAvatar: true,
-      setShowAvatar: () => {},
-      view: "list",
-      setView: () => {},
-      rootId: null,
-      setRootId: () => {},
-      branch: null,
-      setBranch: () => {},
-      treeDensity: "compact",
-      setTreeDensity: () => {},
-    };
-  }
-  return context;
+  return context ?? FALLBACK_DASHBOARD_STATE;
 }

@@ -2,7 +2,11 @@
 
 import { Maximize2, Scan, X, ZoomIn, ZoomOut } from "lucide-react";
 import BaseToolbar, { BaseToolbarProps } from "./BaseToolbar";
-import { TreeDensity, useDashboard } from "./DashboardContext";
+import {
+  TreeDensity,
+  useDashboardActions,
+  useDashboardView,
+} from "./DashboardContext";
 
 interface TreeToolbarProps extends BaseToolbarProps {
   scale: number;
@@ -34,7 +38,8 @@ export default function TreeToolbar({
   onToggleFullscreen,
   ...baseProps
 }: TreeToolbarProps) {
-  const { treeDensity, setTreeDensity } = useDashboard();
+  const { treeDensity } = useDashboardView();
+  const { setTreeDensity } = useDashboardActions();
 
   return (
     <BaseToolbar {...baseProps} hideAvatarOption>

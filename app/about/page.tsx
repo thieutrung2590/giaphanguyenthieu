@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import { ArrowLeft, Info, Mail, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 
@@ -15,11 +12,7 @@ export default function AboutPage() {
       </Link>
 
       <div className="flex-1 flex flex-col justify-center items-center px-4 py-20 relative z-10 w-full mb-10">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98, y: 10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="max-w-3xl w-full"
-        >
+        <div className="max-w-3xl w-full animate-fade-in-subtle">
           <div className="bg-white rounded-3xl p-8 sm:p-12 shadow-sm border border-stone-200 mb-8 mt-6">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-3 bg-amber-100/50 text-amber-700 rounded-2xl">
@@ -143,7 +136,7 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

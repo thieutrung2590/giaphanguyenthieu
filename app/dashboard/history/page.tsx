@@ -1,4 +1,5 @@
-import { getSupabase, getIsAdmin } from "@/utils/supabase/queries";
+import { getCachedHistoryList } from "@/utils/cache/familyCache";
+import { getIsAdmin } from "@/utils/supabase/queries";
 import { History, AlertCircle, ArrowRight, ArrowLeft, Calendar } from "lucide-react";
 import { AddHistoryForm, EditHistoryModal, DeleteHistoryButton } from "./ClientActions";
 import Link from "next/link";
@@ -18,13 +19,10 @@ function safeFormatDate(dateStr: string | null) {
 }
 
 export default async function HistoryPage() {
-  const supabase = await getSupabase();
-  const isAdmin = await getIsAdmin(); 
-
-  const { data: histories, error } = await supabase
-    .from("family_history")
-    .select("*")
-    .order("event_date", { ascending: false, nullsFirst: false });
+  const [isAdmin, { histories, error }] = await Promise.all([
+    getIsAdmin(),
+    getCachedHistoryList(),
+  ]);
 
   return (
     <div className="flex-1 w-full relative flex flex-col pb-12">

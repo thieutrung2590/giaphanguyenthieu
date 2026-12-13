@@ -1,6 +1,7 @@
 "use client";
 
 import { deleteMemberProfile } from "@/app/actions/member";
+import { notifyFamilyDataMutated } from "@/utils/cache/clientFamilyCache";
 import { AlertCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -35,6 +36,7 @@ export default function DeleteMemberButton({
         return;
       }
       
+      notifyFamilyDataMutated();
       router.push("/dashboard/members");
       router.refresh();
     } catch (err) {

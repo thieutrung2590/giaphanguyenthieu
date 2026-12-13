@@ -1,7 +1,8 @@
 'use server';
 
+import { CACHE_TAGS } from '@/utils/cache/familyCache';
 import { createClient } from '@supabase/supabase-js';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { getIsAdmin } from "@/utils/supabase/queries";
 import { put } from '@vercel/blob';
 
@@ -97,6 +98,7 @@ export async function addHistoryEntry(formData: FormData): Promise<void> {
     throw new Error(`Lỗi cập nhật CSDL: ${error.message}`);
   }
 
+  revalidateTag(CACHE_TAGS.HISTORY, { expire: 0 });
   revalidatePath('/dashboard/history');
 }
 
@@ -145,6 +147,7 @@ export async function updateHistoryEntry(id: string, formData: FormData): Promis
     throw new Error(`Lỗi cập nhật CSDL: ${error.message}`);
   }
 
+  revalidateTag(CACHE_TAGS.HISTORY, { expire: 0 });
   revalidatePath('/dashboard/history');
   revalidatePath(`/dashboard/history/${id.trim()}`);
 }
@@ -169,5 +172,6 @@ export async function deleteHistoryEntry(id: string): Promise<void> {
     throw new Error(`Lỗi cập nhật CSDL: ${error.message}`);
   }
 
+  revalidateTag(CACHE_TAGS.HISTORY, { expire: 0 });
   revalidatePath('/dashboard/history');
 }

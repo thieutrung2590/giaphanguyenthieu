@@ -1,61 +1,17 @@
 "use server";
 
 import { BranchConfig } from "@/types";
+import { CACHE_TAGS, getCachedBranchConfigs } from "@/utils/cache/familyCache";
 import { getProfile, getSupabase } from "@/utils/supabase/queries";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 const BRANCH_EVENT_NAME = "__CONFIG_BRANCHES__";
 
-const BRANCH_IDS = [1, 2, 3, 4] as const;
-
-const DEFAULT_BRANCH_NAMES: Record<number, string> = {
-  1: "Cành 1",
-  2: "Cành 2",
-  3: "Cành 3",
-  4: "Cành 4",
-};
-
 /**
- * Lấy danh sách 4 Cành từ database hoặc mặc định.
+ * Lấy danh sách 4 Cành từ database hoặc mặc định (qua tầng Server Cache).
  */
 export async function getBranchConfigs(): Promise<BranchConfig[]> {
-  const supabase = await getSupabase();
-
-  try {
-    const { data: configEvent } = await supabase
-      .from("custom_events")
-      .select("*")
-      .eq("name", BRANCH_EVENT_NAME)
-      .maybeSingle();
-
-    if (configEvent?.content) {
-      const parsed = JSON.parse(configEvent.content) as BranchConfig[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // Đảm bảo luôn có đủ 4 cành 1..4
-        const branchMap = new Map(parsed.map((b) => [b.id, b]));
-        const fullBranches: BranchConfig[] = [];
-        for (const i of BRANCH_IDS) {
-          const existing = branchMap.get(i);
-          fullBranches.push({
-            id: i,
-            name: existing?.name || DEFAULT_BRANCH_NAMES[i] || `Cành ${i}`,
-            headId: existing?.headId || null,
-            description: existing?.description || "",
-          });
-        }
-        return fullBranches;
-      }
-    }
-  } catch (err) {
-    console.error("Error reading branch configs:", err);
-  }
-
-  // Mặc định cả 4 cành 1..4 đều để headId: null để người dùng tự do chọn hoặc nhập mới từ đầu
-  return BRANCH_IDS.map((i) => ({
-    id: i,
-    name: DEFAULT_BRANCH_NAMES[i] || `Cành ${i}`,
-    headId: null,
-  }));
+  return await getCachedBranchConfigs();
 }
 
 /**
@@ -99,7 +55,9 @@ export async function saveBranchConfigs(branches: BranchConfig[]) {
       if (insertError) throw insertError;
     }
 
+    revalidateTag(CACHE_TAGS.BRANCHES, { expire: 0 });
     revalidatePath("/dashboard/members");
+    revalidatePath("/dashboard");
     return { success: true };
   } catch (err) {
     console.error("Error saving branch configs:", err);
@@ -170,7 +128,12 @@ export async function linkBranchHeadToParent(
 
     if (insertError) throw insertError;
 
+    revalidateTag(CACHE_TAGS.RELATIONSHIPS, { expire: 0 });
+    revalidateTag(CACHE_TAGS.BRANCHES, { expire: 0 });
     revalidatePath("/dashboard/members");
+    revalidatePath("/dashboard/stats");
+    revalidatePath("/dashboard/kinship");
+    revalidatePath("/dashboard/lineage");
     return { success: true };
   } catch (err) {
     console.error("Error linking branch head to parent:", err);

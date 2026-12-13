@@ -1,21 +1,20 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { 
-  BarChart2, 
+import {
+  BarChart2,
   BookOpen,
   Calendar,
   CalendarDays,
-  ChevronDown, 
-  Database, 
-  GitMerge, 
+  ChevronDown,
+  Database,
+  GitMerge,
   HeartHandshake,
   Image as ImageIcon,
-  Info, 
-  Network, 
+  Info,
+  Network,
   Sparkles,
-  UserCircle, 
-  Users 
+  UserCircle,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -57,15 +56,8 @@ export default function HeaderMenu() {
         />
       </button>
 
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-stone-200/60 py-2 z-50 overflow-hidden"
-          >
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-stone-200/60 py-2 z-50 overflow-hidden transition-all duration-150 ease-out">
             <div className="px-4 py-3 border-b border-stone-100 bg-stone-50/50">
               <p className="text-xs font-semibold text-stone-400 uppercase tracking-wider mb-0.5">
                 Tài khoản
@@ -216,9 +208,8 @@ export default function HeaderMenu() {
 
               <LogoutButton />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }

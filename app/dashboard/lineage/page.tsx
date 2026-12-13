@@ -1,4 +1,5 @@
 import LineageManager from "@/components/LineageManager";
+import { Gender, Person, Relationship, RelationshipType } from "@/types";
 import { getProfile, getSupabase } from "@/utils/supabase/queries";
 import { redirect } from "next/navigation";
 
@@ -11,15 +12,49 @@ export default async function LineagePage() {
 
   const supabase = await getSupabase();
 
-  const { data: personsData } = await supabase
-    .from("persons")
-    .select("*")
-    .order("birth_year", { ascending: true, nullsFirst: false });
+  const [personsRes, relsRes] = await Promise.all([
+    supabase
+      .from("persons")
+      .select(
+        "id, full_name, gender, birth_year, birth_order, generation, is_in_law, updated_at",
+      )
+      .order("birth_year", { ascending: true, nullsFirst: false }),
+    supabase.from("relationships").select("id, type, person_a, person_b"),
+  ]);
 
-  const { data: relsData } = await supabase.from("relationships").select("*");
+  const persons: Person[] = (personsRes.data ?? []).map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    gender: p.gender as Gender,
+    birth_year: p.birth_year ?? null,
+    birth_month: null,
+    birth_day: null,
+    death_year: null,
+    death_month: null,
+    death_day: null,
+    avatar_url: null,
+    note: null,
+    created_at: p.updated_at || "",
+    updated_at: p.updated_at || "",
+    death_lunar_year: null,
+    death_lunar_month: null,
+    death_lunar_day: null,
+    is_deceased: false,
+    is_in_law: Boolean(p.is_in_law),
+    birth_order: p.birth_order ?? null,
+    generation: p.generation ?? null,
+    other_names: null,
+  }));
 
-  const persons = personsData || [];
-  const relationships = relsData || [];
+  const relationships: Relationship[] = (relsRes.data ?? []).map((r) => ({
+    id: r.id,
+    type: r.type as RelationshipType,
+    person_a: r.person_a,
+    person_b: r.person_b,
+    note: null,
+    created_at: "",
+    updated_at: "",
+  }));
 
   return (
     <main className="flex-1 overflow-auto bg-stone-50/50 flex flex-col pt-8 relative w-full">

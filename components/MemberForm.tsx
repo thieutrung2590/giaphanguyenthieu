@@ -1,6 +1,9 @@
 "use client";
 
+import { setBranchHead } from "@/app/actions/branch";
+import { invalidateFamilyCache } from "@/app/actions/cache";
 import { Gender, Person } from "@/types";
+import { notifyFamilyDataMutated } from "@/utils/cache/clientFamilyCache";
 import { createClient } from "@/utils/supabase/client";
 import { AnimatePresence, motion, Variants } from "framer-motion";
 import {
@@ -16,10 +19,8 @@ import {
   User,
 } from "lucide-react";
 import { Lunar, Solar } from "lunar-javascript";
-import imageCompression from "browser-image-compression";
-import { setBranchHead } from "@/app/actions/branch";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 interface MemberFormProps {
   initialData?: Person;
@@ -41,7 +42,7 @@ export default function MemberForm({
   onCancel,
 }: MemberFormProps) {
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -298,22 +299,37 @@ export default function MemberForm({
       if (avatarFile) {
         let fileToUpload: File = avatarFile;
         try {
+          const { default: imageCompression } = await import(
+            "browser-image-compression"
+          );
           fileToUpload = await imageCompression(avatarFile, {
-            maxSizeMB: 0.5,
-            maxWidthOrHeight: 800,
+            maxSizeMB: 0.08,
+            maxWidthOrHeight: 320,
             useWebWorker: true,
+            fileType: "image/webp",
           });
         } catch (compressionErr) {
-          console.warn("Avatar compression failed, uploading original:", compressionErr);
+          console.warn(
+            "Avatar compression failed, uploading original:",
+            compressionErr,
+          );
         }
 
-        const fileExt = fileToUpload.name.split(".").pop() || "jpg";
+        const isWebp =
+          fileToUpload.type === "image/webp" ||
+          fileToUpload.name.toLowerCase().endsWith(".webp");
+        const fileExt = isWebp
+          ? "webp"
+          : fileToUpload.name.split(".").pop() || "jpg";
         const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`;
         const filePath = `${fileName}`;
 
         const { error: uploadError } = await supabase.storage
           .from("avatars")
-          .upload(filePath, fileToUpload);
+          .upload(filePath, fileToUpload, {
+            cacheControl: "31536000",
+            contentType: fileToUpload.type || "image/webp",
+          });
 
         if (uploadError) throw uploadError;
 
@@ -404,9 +420,17 @@ export default function MemberForm({
         if (privateError) throw privateError;
       }
 
-      // After save: use callback if provided, otherwise fall back to page navigation
+      // After save: invalidate cache + notify client shell + callback
       if (!personId)
         throw new Error("Không lấy được ID thành viên sau khi lưu.");
+
+      try {
+        await invalidateFamilyCache(["family:persons"]);
+      } catch {
+        // Không chặn luồng lưu nếu revalidation gặp lỗi mạng tạm thời
+      }
+      notifyFamilyDataMutated();
+
       if (onSuccess) {
         onSuccess(personId);
       } else if (branchId) {

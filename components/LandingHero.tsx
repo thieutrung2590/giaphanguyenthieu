@@ -1,6 +1,3 @@
-"use client";
-
-import { motion, Variants } from "framer-motion";
 import {
   ArrowRight,
   BookOpen,
@@ -9,28 +6,8 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import Link from "next/link";
-
 import Image from "next/image";
-
-const fadeIn: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { duration: 0.6, ease: "easeOut" },
-  },
-};
-
-const staggerContainer: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-      delayChildren: 0.05,
-    },
-  },
-};
+import Link from "next/link";
 
 interface LandingHeroProps {
   siteName?: string;
@@ -39,25 +16,14 @@ interface LandingHeroProps {
 export default function LandingHero({ siteName: _siteName }: LandingHeroProps) {
   return (
     <>
-      <motion.div
-        className="max-w-5xl text-center space-y-12 w-full relative z-10"
-        initial="hidden"
-        animate="visible"
-        variants={staggerContainer}
-      >
-        <motion.div
-          className="space-y-6 sm:space-y-8 flex flex-col items-center"
-          variants={fadeIn}
-        >
+      <div className="max-w-5xl text-center space-y-12 w-full relative z-10 animate-fade-in-subtle">
+        <div className="space-y-6 sm:space-y-8 flex flex-col items-center">
           {/* HOÀNH PHI TRUYỀN THỐNG */}
-          <motion.div 
-            variants={fadeIn} 
-            className="w-full flex justify-center mb-4 sm:mb-8"
-          >
+          <div className="w-full flex justify-center mb-4 sm:mb-8">
             <div className="relative w-full max-w-[350px] md:max-w-[450px] lg:max-w-[500px] aspect-[352/107]">
-              <Image 
-                src="/hoanh-phi.png" 
-                alt="Hoành phi Họ Nguyễn Thiệu" 
+              <Image
+                src="/hoanh-phi.png"
+                alt="Hoành phi Họ Nguyễn Thiệu"
                 width={352}
                 height={107}
                 priority
@@ -65,17 +31,14 @@ export default function LandingHero({ siteName: _siteName }: LandingHeroProps) {
                 className="w-full h-auto object-contain drop-shadow-xl hover:scale-[1.02] transition-transform duration-500"
               />
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            whileHover={{ scale: 1.05 }}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-amber-800 bg-white/60 rounded-full shadow-[0_2px_10px_-3px_rgba(0,0,0,0.1)] border border-amber-200/50 relative overflow-hidden group"
-          >
+          <div className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-amber-800 bg-white/60 rounded-full shadow-[0_2px_10px_-3px_rgba(0,0,0,0.1)] border border-amber-200/50 relative overflow-hidden group hover:scale-105 transition-transform duration-300">
             <Sparkles className="w-4 h-4 text-amber-500" />
             Không quên nguồn cội, dòng họ thêm bền vững;
             Biết trọng tổ tiên, cháu con càng vươn xa.
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out"></div>
-          </motion.div>
+          </div>
 
           <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-[5rem] font-serif font-bold tracking-tight leading-[1.1] max-w-4xl">
             <span className="block text-stone-900">Gia Phả</span>
@@ -85,12 +48,9 @@ export default function LandingHero({ siteName: _siteName }: LandingHeroProps) {
           <p className="text-lg sm:text-xl md:text-2xl text-stone-600 max-w-2xl mx-auto leading-relaxed font-light">
             <strong>Một dòng họ muốn hưng thịnh, trước hết phải biết trân trọng và gìn giữ cội nguồn. Hướng về tiên tổ là để nhớ mình từ đâu mà đến, biết đoàn kết, yêu thương và nâng đỡ nhau. Khi con cháu đồng lòng, truyền thống được tiếp nối, dòng họ sẽ ngày càng vững mạnh và trường tồn.</strong>
           </p>
-        </motion.div>
+        </div>
 
-        <motion.div
-          className="pt-6 flex flex-col sm:flex-row gap-4 justify-center items-center w-full px-4 sm:px-0 relative"
-          variants={fadeIn}
-        >
+        <div className="pt-6 flex flex-col sm:flex-row gap-4 justify-center items-center w-full px-4 sm:px-0 relative">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-16 bg-amber-500/20 blur-2xl rounded-full z-0 hidden sm:block"></div>
 
           <Link
@@ -112,12 +72,9 @@ export default function LandingHero({ siteName: _siteName }: LandingHeroProps) {
               Giới thiệu Dòng Họ
             </span>
           </Link>
-        </motion.div>
+        </div>
 
-        <motion.div
-          className="mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 text-left border-t border-stone-200/50 relative"
-          variants={staggerContainer}
-        >
+        <div className="mt-24 grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 text-left border-t border-stone-200/50 relative">
           {[
             {
               icon: <Users className="w-6 h-6 text-amber-700" />,
@@ -135,11 +92,9 @@ export default function LandingHero({ siteName: _siteName }: LandingHeroProps) {
               desc: "Dữ liệu riêng tư như số điện thoại, quê quán được phân quyền chặt chẽ, bảo vệ an toàn trên hệ thống đám mây.",
             },
           ].map((feature, idx) => (
-            <motion.div
+            <div
               key={idx}
-              variants={fadeIn}
-              whileHover={{ y: -5 }}
-              className="bg-white/70 backdrop-blur-xl p-8 rounded-3xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:bg-white transition-all duration-500 flex flex-col items-start group relative overflow-hidden"
+              className="bg-white/70 backdrop-blur-xl p-8 rounded-3xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] hover:bg-white hover:-translate-y-1.5 transition-all duration-500 flex flex-col items-start group relative overflow-hidden"
             >
               <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-amber-100/50 to-transparent rounded-bl-[100px] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
 
@@ -152,10 +107,10 @@ export default function LandingHero({ siteName: _siteName }: LandingHeroProps) {
               <p className="text-stone-600 text-base leading-relaxed relative z-10">
                 {feature.desc}
               </p>
-            </motion.div>
+            </div>
           ))}
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </>
   );
 }

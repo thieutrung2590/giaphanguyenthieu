@@ -1,19 +1,19 @@
 "use client";
 
 import { Person, Relationship } from "@/types";
+import { AdjacencyLists, buildAdjacencyLists } from "@/utils/treeHelpers";
 import { Share2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useDashboard } from "./DashboardContext";
+import { useDashboardActions, useDashboardView } from "./DashboardContext";
 import { MindmapContextData, MindmapNode } from "./MindmapNode";
 import MindmapToolbar from "./MindmapToolbar";
-
-import { buildAdjacencyLists } from "@/utils/treeHelpers";
 
 interface MindmapTreeProps {
   personsMap: Map<string, Person>;
   relationships: Relationship[];
   roots: Person[];
   canEdit?: boolean;
+  adj?: AdjacencyLists;
 }
 
 export default function MindmapTree({
@@ -21,8 +21,10 @@ export default function MindmapTree({
   relationships,
   roots,
   canEdit,
+  adj: providedAdj,
 }: MindmapTreeProps) {
-  const { showAvatar, setMemberModalId } = useDashboard();
+  const { showAvatar } = useDashboardView();
+  const { setMemberModalId } = useDashboardActions();
   const [hideDaughtersInLaw, setHideDaughtersInLaw] = useState(false);
   const [hideSonsInLaw, setHideSonsInLaw] = useState(false);
   const [hideDaughters, setHideDaughters] = useState(false);
@@ -34,10 +36,13 @@ export default function MindmapTree({
     ts: number;
   } | null>(null);
 
-  const ctx: MindmapContextData = useMemo(() => {
-    const adj = buildAdjacencyLists(relationships, personsMap);
+  const adj = useMemo(
+    () => providedAdj ?? buildAdjacencyLists(relationships, personsMap),
+    [providedAdj, relationships, personsMap],
+  );
 
-    return {
+  const ctx: MindmapContextData = useMemo(
+    () => ({
       personsMap,
       relationships,
       adj,
@@ -50,20 +55,22 @@ export default function MindmapTree({
       showAvatar,
       expandSignal,
       setMemberModalId,
-    };
-  }, [
-    personsMap,
-    relationships,
-    hideDaughtersInLaw,
-    hideSonsInLaw,
-    hideDaughters,
-    hideSons,
-    hideMales,
-    hideFemales,
-    showAvatar,
-    expandSignal,
-    setMemberModalId,
-  ]);
+    }),
+    [
+      personsMap,
+      relationships,
+      adj,
+      hideDaughtersInLaw,
+      hideSonsInLaw,
+      hideDaughters,
+      hideSons,
+      hideMales,
+      hideFemales,
+      showAvatar,
+      expandSignal,
+      setMemberModalId,
+    ],
+  );
 
   if (roots.length === 0) {
     return (

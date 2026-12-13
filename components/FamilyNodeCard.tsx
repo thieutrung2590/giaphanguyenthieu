@@ -4,7 +4,8 @@ import { Person } from "@/types";
 import { HiddenBranchStats, SpouseData } from "@/utils/treeHelpers";
 import { Eye } from "lucide-react";
 import Image from "next/image";
-import { TreeDensity, useDashboard } from "./DashboardContext";
+import React from "react";
+import { TreeDensity } from "./DashboardContext";
 import DefaultAvatar from "./DefaultAvatar";
 
 interface FamilyNodeCardProps {
@@ -15,8 +16,10 @@ interface FamilyNodeCardProps {
   isBranchExpandedRoot?: boolean;
   isInsideExpandedBranch?: boolean;
   hiddenStats?: HiddenBranchStats | null;
+  depthCutChildrenCount?: number;
   onToggleBranch?: (personId: string) => void;
   onOpenDetail?: (personId: string) => void;
+  onExpandDepth?: () => void;
 }
 
 function formatPersonYears(person: Person): string {
@@ -61,24 +64,20 @@ function buildHiddenTooltip(stats: HiddenBranchStats): string {
     : `Bấm để mở ${stats.totalHiddenCount} thành viên đang ẩn`;
 }
 
-export default function FamilyNodeCard({
+function FamilyNodeCard({
   person,
   spouses = [],
   density = "compact",
   isBranchExpandedRoot = false,
   isInsideExpandedBranch = false,
   hiddenStats = null,
+  depthCutChildrenCount = 0,
   onToggleBranch,
   onOpenDetail,
+  onExpandDepth,
 }: FamilyNodeCardProps) {
-  const { setMemberModalId } = useDashboard();
-
   const openDetail = (personId: string) => {
-    if (onOpenDetail) {
-      onOpenDetail(personId);
-    } else {
-      setMemberModalId(personId);
-    }
+    onOpenDetail?.(personId);
   };
 
   const hiddenTotal = hiddenStats?.totalHiddenCount ?? 0;
@@ -129,6 +128,8 @@ export default function FamilyNodeCard({
       {target.avatar_url ? (
         <Image
           unoptimized
+          loading="lazy"
+          decoding="async"
           src={target.avatar_url}
           alt={target.full_name}
           width={imgSize}
@@ -173,6 +174,21 @@ export default function FamilyNodeCard({
         <span className="tree-hide-on-export absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-20 inline-flex items-center whitespace-nowrap bg-amber-600 text-white text-[9.5px] font-semibold px-2 py-0.5 rounded-full shadow-xs pointer-events-none">
           Thu gọn
         </span>
+      )}
+
+      {depthCutChildrenCount > 0 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onExpandDepth?.();
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          title={`Đang ẩn ${depthCutChildrenCount} con cháu theo giới hạn số đời — Bấm để mở rộng thêm`}
+          className="tree-hide-on-export absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center whitespace-nowrap bg-stone-100 hover:bg-amber-100 text-stone-700 hover:text-amber-800 border border-stone-300/80 hover:border-amber-300 text-[9.5px] font-semibold px-2 py-0.5 rounded-full shadow-2xs transition-colors"
+        >
+          + {depthCutChildrenCount} con cháu
+        </button>
       )}
     </>
   );
@@ -413,3 +429,5 @@ export default function FamilyNodeCard({
     </div>
   );
 }
+
+export default React.memo(FamilyNodeCard);

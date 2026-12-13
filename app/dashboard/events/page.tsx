@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { DashboardProvider } from "@/components/DashboardContext";
 import EventsList from "@/components/EventsList";
 import MemberDetailModal from "@/components/MemberDetailModal";
-import { getSupabase } from "@/utils/supabase/queries";
+import { getCachedEventsPayload } from "@/utils/cache/familyCache";
 
 export const metadata: Metadata = {
   title: "Sự kiện gia phả",
@@ -33,27 +33,7 @@ const VIETNAMESE_HOLIDAYS: Holiday[] = [
 ];
 
 export default async function EventsPage() {
-  const supabase = await getSupabase();
-
-  const [personsRes, customEventsRes] = await Promise.all([
-    supabase
-      .from("persons")
-      .select("*"),
-    supabase
-      .from("custom_events")
-      .select("*"),
-  ]);
-
-  if (personsRes.error) {
-    console.error("Lỗi tải dữ liệu persons:", personsRes.error.message);
-  }
-  
-  if (customEventsRes.error) {
-    console.error("Lỗi tải dữ liệu custom_events:", customEventsRes.error.message);
-  }
-
-  const persons = personsRes.data || [];
-  const customEvents = customEventsRes.data || [];
+  const { persons, customEvents } = await getCachedEventsPayload();
 
   return (
     <DashboardProvider>

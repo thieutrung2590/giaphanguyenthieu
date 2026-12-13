@@ -28,11 +28,12 @@ export function UserProvider({
   const isAdmin = profile?.role === "admin";
   const isEditor = profile?.role === "editor" || isAdmin;
 
-  return (
-    <UserContext.Provider value={{ user, profile, isAdmin, isEditor, supabase }}>
-      {children}
-    </UserContext.Provider>
+  const value = useMemo<UserState>(
+    () => ({ user, profile, isAdmin, isEditor, supabase }),
+    [user, profile, isAdmin, isEditor, supabase],
   );
+
+  return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 }
 
 export function useUser() {

@@ -1,13 +1,13 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { List, ListTree, Network } from "lucide-react";
-import { useDashboard } from "./DashboardContext";
+import { useDashboardActions, useDashboardView } from "./DashboardContext";
 
 export type ViewMode = "list" | "tree" | "mindmap";
 
 export default function ViewToggle() {
-  const { view: currentView, setView } = useDashboard();
+  const { view: currentView } = useDashboardView();
+  const { setView } = useDashboardActions();
 
   const tabs = [
     {
@@ -35,21 +35,14 @@ export default function ViewToggle() {
           <button
             key={tab.id}
             onClick={() => setView(tab.id as ViewMode)}
-            className={`relative px-4 sm:px-5 py-1.5 sm:py-2 text-sm font-semibold rounded-full transition-colors duration-300 ease-in-out z-10 flex items-center gap-2 ${
+            className={`relative px-4 sm:px-5 py-1.5 sm:py-2 text-sm font-semibold rounded-full transition-all duration-200 ease-in-out z-10 flex items-center gap-2 border ${
               isActive
-                ? "text-stone-900"
-                : "text-stone-500 hover:text-stone-800"
+                ? "bg-white text-stone-900 shadow-sm border-stone-200/60"
+                : "text-stone-500 hover:text-stone-800 border-transparent"
             }`}
           >
-            {isActive && (
-              <motion.div
-                layoutId="activeTab"
-                className="absolute inset-0 bg-white rounded-full shadow-sm border border-stone-200/60 z-[-1]"
-                transition={{ type: "spring", stiffness: 450, damping: 30 }}
-              />
-            )}
             <span
-              className={`transition-colors duration-300 ${isActive ? "text-amber-700" : "text-stone-400"}`}
+              className={`transition-colors duration-200 ${isActive ? "text-amber-700" : "text-stone-400"}`}
             >
               {tab.icon}
             </span>

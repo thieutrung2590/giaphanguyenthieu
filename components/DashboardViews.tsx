@@ -2,15 +2,15 @@
 
 import { setBranchHead } from "@/app/actions/branch";
 import BranchBanner from "@/components/BranchBanner";
-import BranchEmptyState from "@/components/BranchEmptyState";
 import BranchNavBar from "@/components/BranchNavBar";
-import BranchSettingsModal from "@/components/BranchSettingsModal";
-import ChangeBranchHeadModal from "@/components/ChangeBranchHeadModal";
-import { useDashboard } from "@/components/DashboardContext";
+import {
+  useDashboardActions,
+  useDashboardView,
+} from "@/components/DashboardContext";
 import DashboardMemberList from "@/components/DashboardMemberList";
-import LinkBranchModal from "@/components/LinkBranchModal";
 import RootSelector from "@/components/RootSelector";
 import { BranchConfig, Person, Relationship } from "@/types";
+import { notifyFamilyDataMutated } from "@/utils/cache/clientFamilyCache";
 import { buildAdjacencyLists, getBranchMemberIds } from "@/utils/treeHelpers";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,25 @@ const MindmapTree = dynamic(() => import("@/components/MindmapTree"), {
   ),
 });
 
+const BranchEmptyState = dynamic(
+  () => import("@/components/BranchEmptyState"),
+  { ssr: false },
+);
+
+const BranchSettingsModal = dynamic(
+  () => import("@/components/BranchSettingsModal"),
+  { ssr: false },
+);
+
+const ChangeBranchHeadModal = dynamic(
+  () => import("@/components/ChangeBranchHeadModal"),
+  { ssr: false },
+);
+
+const LinkBranchModal = dynamic(() => import("@/components/LinkBranchModal"), {
+  ssr: false,
+});
+
 interface DashboardViewsProps {
   persons: Person[];
   relationships: Relationship[];
@@ -54,11 +73,26 @@ export default function DashboardViews({
     view: currentView,
     rootId: contextRootId,
     branch: contextBranch,
-    setBranch,
-    setRootId,
-  } = useDashboard();
+  } = useDashboardView();
+  const { setBranch, setRootId } = useDashboardActions();
 
-  const [localBranches, setLocalBranches] = useState<BranchConfig[]>(branches);
+  const [branchOverrides, setBranchOverrides] = useState<{
+    source: BranchConfig[];
+    data: BranchConfig[];
+  } | null>(null);
+  const localBranches =
+    branchOverrides?.source === branches ? branchOverrides.data : branches;
+
+  const updateLocalBranches = (
+    updater: BranchConfig[] | ((prev: BranchConfig[]) => BranchConfig[]),
+  ) => {
+    setBranchOverrides((prev) => {
+      const current = prev?.source === branches ? prev.data : branches;
+      const next = typeof updater === "function" ? updater(current) : updater;
+      return { source: branches, data: next };
+    });
+  };
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [isChangeHeadModalOpen, setIsChangeHeadModalOpen] = useState(false);
@@ -117,10 +151,8 @@ export default function DashboardViews({
     }
 
     // 2. Nếu đang xem TOÀN DÒNG HỌ:
-    // Nếu người dùng chọn một người cụ thể trong Toàn Dòng Họ qua RootSelector thì ưu tiên contextRootId
     let finalRootId = contextRootId;
 
-    // Nếu chưa chọn (hoặc vừa chuyển về Toàn Dòng Họ), LUÔN DÙNG CỤ THỦY TỔ (ancestralRootId)
     if (!finalRootId || !personsMap.has(finalRootId)) {
       finalRootId = ancestralRootId || null;
     }
@@ -173,28 +205,38 @@ export default function DashboardViews({
       roots: calculatedRoots,
       defaultRootId: finalRootId,
     };
-  }, [activeBranch, branchHead, branchMemberIds, contextRootId, ancestralRootId, personsMap, relationships, persons]);
+  }, [
+    activeBranch,
+    branchHead,
+    branchMemberIds,
+    contextRootId,
+    ancestralRootId,
+    personsMap,
+    relationships,
+    persons,
+  ]);
 
   const activeRootId = defaultRootId;
 
   // Handler khi gán người có sẵn làm đầu cành
   const handleAssignExistingHead = async (branchId: number, personId: string) => {
     await setBranchHead(branchId, personId);
-    setLocalBranches((prev) =>
+    updateLocalBranches((prev) =>
       prev.map((b) => (b.id === branchId ? { ...b, headId: personId } : b)),
     );
+    notifyFamilyDataMutated();
     router.refresh();
   };
 
   return (
-    <main className="flex-1 overflow-auto bg-stone-50/50 flex flex-col">
+    <main className="flex-1 bg-stone-50/50 flex flex-col">
       {/* 1. THANH ĐIỀU HƯỚNG 4 CÀNH */}
       <BranchNavBar
         branches={localBranches}
         selectedBranchId={contextBranch}
         onSelectBranch={(bId) => {
           setBranch(bId);
-          // Luôn xóa rootId khi đổi cành / đổi tab để Toàn Dòng Họ luôn quay về Cụ Thủy Tổ Nguyễn Thiệu Tri
+          // Luôn xóa rootId khi đổi cành / đổi tab để Toàn Dòng Họ luôn quay về Cụ Thủy Tổ
           setRootId(null);
         }}
         canEdit={canEdit}
@@ -237,17 +279,19 @@ export default function DashboardViews({
         </div>
       ) : (
         <>
-          {/* TOOLBAR VÀ ROOT SELECTOR KHI XEM TOÀN PHẢ HỆ HOẶC CÀNH ĐÃ CÓ DỮ LIỆU */}
+          {/* TOOLBAR VÀ ROOT SELECTOR STICKY NGAY DƯỚI HEADER */}
           {currentView !== "list" && persons.length > 0 && activeRootId && (
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-2 w-full flex flex-col sm:flex-row flex-wrap items-center sm:justify-between gap-2.5 relative z-20">
-              <RootSelector
-                persons={displayPersons}
-                currentRootId={activeRootId}
-              />
-              <div
-                id="tree-toolbar-portal"
-                className="flex items-center gap-2 flex-wrap justify-center"
-              />
+            <div className="sticky top-16 z-30 w-full bg-stone-50/95 backdrop-blur-md border-b border-stone-200/70 shadow-2xs">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 sm:py-2 w-full flex flex-col sm:flex-row flex-wrap items-center sm:justify-between gap-2">
+                <RootSelector
+                  persons={displayPersons}
+                  currentRootId={activeRootId}
+                />
+                <div
+                  id="tree-toolbar-portal"
+                  className="flex items-center gap-2 flex-wrap justify-center"
+                />
+              </div>
             </div>
           )}
 
@@ -270,6 +314,7 @@ export default function DashboardViews({
                 relationships={relationships}
                 roots={roots}
                 canEdit={canEdit}
+                adj={adj}
               />
             )}
             {currentView === "mindmap" && (
@@ -278,58 +323,60 @@ export default function DashboardViews({
                 relationships={relationships}
                 roots={roots}
                 canEdit={canEdit}
+                adj={adj}
               />
             )}
           </div>
         </>
       )}
 
-      {/* MODALS */}
-      {canEdit && (
-        <>
-          <BranchSettingsModal
-            isOpen={isSettingsOpen}
-            onClose={() => setIsSettingsOpen(false)}
-            branches={localBranches}
-            allPersons={persons}
-            onSaved={(updated) => {
-              setLocalBranches(updated);
-              router.refresh();
-            }}
-          />
+      {/* MODALS (chỉ mount khi thực sự mở) */}
+      {canEdit && isSettingsOpen && (
+        <BranchSettingsModal
+          isOpen={isSettingsOpen}
+          onClose={() => setIsSettingsOpen(false)}
+          branches={localBranches}
+          allPersons={persons}
+          onSaved={(updated) => {
+            updateLocalBranches(updated);
+            notifyFamilyDataMutated();
+            router.refresh();
+          }}
+        />
+      )}
 
-          {activeBranch && (
-            <ChangeBranchHeadModal
-              isOpen={isChangeHeadModalOpen}
-              onClose={() => setIsChangeHeadModalOpen(false)}
-              branch={activeBranch}
-              allPersons={persons}
-              onHeadChanged={(newHeadId) => {
-                setLocalBranches((prev) =>
-                  prev.map((b) =>
-                    b.id === activeBranch.id ? { ...b, headId: newHeadId } : b,
-                  ),
-                );
-                setRootId(newHeadId);
-                router.refresh();
-              }}
-            />
-          )}
+      {canEdit && activeBranch && isChangeHeadModalOpen && (
+        <ChangeBranchHeadModal
+          isOpen={isChangeHeadModalOpen}
+          onClose={() => setIsChangeHeadModalOpen(false)}
+          branch={activeBranch}
+          allPersons={persons}
+          onHeadChanged={(newHeadId) => {
+            updateLocalBranches((prev) =>
+              prev.map((b) =>
+                b.id === activeBranch.id ? { ...b, headId: newHeadId } : b,
+              ),
+            );
+            setRootId(newHeadId);
+            notifyFamilyDataMutated();
+            router.refresh();
+          }}
+        />
+      )}
 
-          {activeBranch && branchHead && (
-            <LinkBranchModal
-              isOpen={isLinkModalOpen}
-              onClose={() => setIsLinkModalOpen(false)}
-              branchName={activeBranch.name}
-              branchHead={branchHead}
-              branchMemberIds={branchMemberIds}
-              allPersons={persons}
-              onSuccess={() => {
-                router.refresh();
-              }}
-            />
-          )}
-        </>
+      {canEdit && activeBranch && branchHead && isLinkModalOpen && (
+        <LinkBranchModal
+          isOpen={isLinkModalOpen}
+          onClose={() => setIsLinkModalOpen(false)}
+          branchName={activeBranch.name}
+          branchHead={branchHead}
+          branchMemberIds={branchMemberIds}
+          allPersons={persons}
+          onSuccess={() => {
+            notifyFamilyDataMutated();
+            router.refresh();
+          }}
+        />
       )}
     </main>
   );

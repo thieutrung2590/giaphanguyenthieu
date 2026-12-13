@@ -1,8 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { toPng } from "html-to-image";
-import jsPDF from "jspdf";
 import {
   AlertCircle,
   Download,
@@ -66,7 +63,7 @@ export default function ExportButton() {
           }
         `;
         document.head.appendChild(style);
-        
+
         const cleanupPrint = () => {
           if (document.head.contains(style)) {
             document.head.removeChild(style);
@@ -74,10 +71,10 @@ export default function ExportButton() {
           window.removeEventListener("afterprint", cleanupPrint);
           setIsExporting(false);
         };
-        
+
         window.addEventListener("afterprint", cleanupPrint);
         window.print();
-        
+
         return;
       }
 
@@ -105,6 +102,8 @@ export default function ExportButton() {
         },
       };
 
+      const { toPng } = await import("html-to-image");
+
       if (format === "png") {
         const url = await toPng(element, exportOptions);
         const a = document.createElement("a");
@@ -115,6 +114,7 @@ export default function ExportButton() {
         document.body.removeChild(a);
       } else if (format === "pdf_image") {
         const imgData = await toPng(element, exportOptions);
+        const { default: jsPDF } = await import("jspdf");
 
         // Giữ nguyên kích thước thực tế thay vì nhét vào A4 để chữ không bị nhỏ xíu khi cây quá to
         const pdf = new jsPDF({
@@ -158,68 +158,55 @@ export default function ExportButton() {
         </span>
       </button>
 
-      <AnimatePresence>
-        {showMenu && !isExporting && (
-          <motion.div
-            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-64 bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl border border-stone-200/60 py-2 z-50 overflow-hidden"
+      {showMenu && !isExporting && (
+        <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-64 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-stone-200/60 py-2 z-50 overflow-hidden transition-all duration-150 ease-out">
+          <button
+            onClick={() => handleExport("png")}
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left"
           >
-            <button
-              onClick={() => handleExport("png")}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left"
-            >
-              <FileImage className="size-4 shrink-0" />
-              Lưu Ảnh PNG (Siêu nét)
-            </button>
-            <button
-              onClick={() => handleExport("pdf_image")}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left border-t border-stone-100"
-            >
-              <FileImage className="size-4 shrink-0" />
-              Lưu PDF (Ảnh chất lượng cao)
-            </button>
-            <button
-              onClick={() => handleExport("pdf_vector")}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left border-t border-stone-100"
-            >
-              <FileText className="size-4 shrink-0" />
-              <div className="flex flex-col">
-                 <span>Lưu PDF (Bản in)</span>
-                 <span className="text-[10px] text-stone-400">Chọn &quot;Lưu thành PDF&quot; ở hộp thoại in</span>
-              </div>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -10 }}
-            className="absolute top-full right-0 mt-2 w-64 p-3 bg-red-50 border border-red-200 rounded-lg shadow-lg z-50 flex flex-col gap-1"
+            <FileImage className="size-4 shrink-0" />
+            Lưu Ảnh PNG (Siêu nét)
+          </button>
+          <button
+            onClick={() => handleExport("pdf_image")}
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left border-t border-stone-100"
           >
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
-                <span className="text-sm font-medium text-red-800 leading-snug">
-                  {error}
-                </span>
-              </div>
-              <button
-                onClick={() => setError(null)}
-                className="text-red-400 hover:text-red-600 transition-colors shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
+            <FileImage className="size-4 shrink-0" />
+            Lưu PDF (Ảnh chất lượng cao)
+          </button>
+          <button
+            onClick={() => handleExport("pdf_vector")}
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left border-t border-stone-100"
+          >
+            <FileText className="size-4 shrink-0" />
+            <div className="flex flex-col">
+              <span>Lưu PDF (Bản in)</span>
+              <span className="text-[10px] text-stone-400">
+                Chọn &quot;Lưu thành PDF&quot; ở hộp thoại in
+              </span>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="absolute top-full right-0 mt-2 w-64 p-3 bg-red-50 border border-red-200 rounded-lg shadow-lg z-50 flex flex-col gap-1 transition-all duration-150">
+          <div className="flex items-start justify-between">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
+              <span className="text-sm font-medium text-red-800 leading-snug">
+                {error}
+              </span>
+            </div>
+            <button
+              onClick={() => setError(null)}
+              className="text-red-400 hover:text-red-600 transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

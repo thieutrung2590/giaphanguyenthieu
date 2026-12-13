@@ -1,12 +1,17 @@
 "use client";
 
-import { DashboardContext, useDashboard } from "@/components/DashboardContext";
+import { invalidateFamilyCache } from "@/app/actions/cache";
+import {
+  DashboardContext,
+  useDashboardActions,
+} from "@/components/DashboardContext";
 import { Person, RelationshipType } from "@/types";
+import { notifyFamilyDataMutated } from "@/utils/cache/clientFamilyCache";
 import { formatDisplayDate } from "@/utils/dateHelpers";
 import { createClient } from "@/utils/supabase/client";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import DefaultAvatar from "./DefaultAvatar";
 
 interface RelationshipManagerProps {
@@ -43,9 +48,9 @@ export default function RelationshipManager({
   personIsInLaw = false,
   onStatsLoaded,
 }: RelationshipManagerProps) {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const dashboardContext = useContext(DashboardContext);
-  const { setMemberModalId } = useDashboard();
+  const { setMemberModalId } = useDashboardActions();
   const router = useRouter();
 
   // If inside DashboardProvider → open modal; otherwise → navigate to full page
@@ -358,6 +363,12 @@ export default function RelationshipManager({
       setSearchTerm("");
       setSelectedTargetId(null);
       setNewRelNote("");
+      try {
+        await invalidateFamilyCache(["family:persons", "family:relationships"]);
+      } catch {
+        // Không chặn luồng lưu nếu revalidation gặp lỗi mạng tạm thời
+      }
+      notifyFamilyDataMutated();
       fetchRelationships();
       router.refresh();
     } catch (err: unknown) {
@@ -450,6 +461,15 @@ export default function RelationshipManager({
         }
 
         successCount++;
+      }
+
+      if (successCount > 0) {
+        try {
+          await invalidateFamilyCache(["family:persons", "family:relationships"]);
+        } catch {
+          // Không chặn luồng lưu nếu revalidation gặp lỗi mạng tạm thời
+        }
+        notifyFamilyDataMutated();
       }
 
       if (successCount === validChildren.length) {
@@ -546,6 +566,12 @@ export default function RelationshipManager({
       setNewSpouseName("");
       setNewSpouseBirthYear("");
       setNewSpouseNote("");
+      try {
+        await invalidateFamilyCache(["family:persons", "family:relationships"]);
+      } catch {
+        // Không chặn luồng lưu nếu revalidation gặp lỗi mạng tạm thời
+      }
+      notifyFamilyDataMutated();
       fetchRelationships();
       router.refresh();
     } catch (err: unknown) {
@@ -565,6 +591,12 @@ export default function RelationshipManager({
         .delete()
         .eq("id", relId);
       if (error) throw error;
+      try {
+        await invalidateFamilyCache(["family:persons", "family:relationships"]);
+      } catch {
+        // Không chặn luồng lưu nếu revalidation gặp lỗi mạng tạm thời
+      }
+      notifyFamilyDataMutated();
       fetchRelationships();
       router.refresh();
     } catch (err: unknown) {
@@ -632,6 +664,8 @@ export default function RelationshipManager({
                         {rel.targetPerson.avatar_url ? (
                           <Image
                             unoptimized
+                            loading="lazy"
+                            decoding="async"
                             src={rel.targetPerson.avatar_url}
                             alt={rel.targetPerson.full_name}
                             className="h-full w-full object-cover"

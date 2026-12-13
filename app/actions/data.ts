@@ -1,8 +1,9 @@
 "use server";
 
 import { Relationship } from "@/types";
+import { CACHE_TAGS } from "@/utils/cache/familyCache";
 import { getIsAdmin, getSupabase } from "@/utils/supabase/queries";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -418,10 +419,20 @@ export async function importData(
       profilesCount = profiles.length;
     }
 
+    for (const tag of Object.values(CACHE_TAGS)) {
+      revalidateTag(tag, { expire: 0 });
+    }
+
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/members");
     revalidatePath("/dashboard/data");
     revalidatePath("/dashboard/photos");
+    revalidatePath("/dashboard/events");
+    revalidatePath("/dashboard/stats");
+    revalidatePath("/dashboard/kinship");
+    revalidatePath("/dashboard/lineage");
+    revalidatePath("/dashboard/history");
+    revalidatePath("/dashboard/donations");
 
     return {
       success: true,

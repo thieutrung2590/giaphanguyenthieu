@@ -1,10 +1,9 @@
 "use client";
 
 import { Person } from "@/types";
-import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, Database, Search } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DefaultAvatar from "./DefaultAvatar";
 import { FemaleIcon, MaleIcon } from "./GenderIcons";
 
@@ -44,14 +43,21 @@ export default function PersonSelector({
   const [searchTerm, setSearchTerm] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const currentPerson = persons.find((p) => p.id === selectedId);
+  const currentPerson = useMemo(
+    () => persons.find((p) => p.id === selectedId),
+    [persons, selectedId],
+  );
 
-  const filteredPersons = persons
-    .filter((p) => {
-      const searchStr = `${p.full_name} ${p.birth_year || ""}`.toLowerCase();
-      return searchStr.includes(searchTerm.toLowerCase());
-    })
-    .slice(0, 20);
+  const filteredPersons = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    return persons
+      .filter((p) => {
+        if (!query) return true;
+        const searchStr = `${p.full_name} ${p.birth_year || ""}`.toLowerCase();
+        return searchStr.includes(query);
+      })
+      .slice(0, 20);
+  }, [persons, searchTerm]);
 
   const handleSelect = (personId: string | null) => {
     onSelect(personId);
@@ -95,6 +101,8 @@ export default function PersonSelector({
               currentPerson.avatar_url ? (
                 <Image
                   unoptimized
+                  loading="lazy"
+                  decoding="async"
                   src={currentPerson.avatar_url}
                   alt={currentPerson.full_name}
                   width={32}
@@ -138,25 +146,17 @@ export default function PersonSelector({
           </p>
         </div>
 
-        <motion.div
-          animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={{ duration: 0.3, ease: "easeInOut" }}
-        >
-          <ChevronDown
-            className={`size-4 shrink-0 transition-colors ${isOpen ? "text-amber-600" : "text-stone-400 group-hover:text-stone-600"}`}
-          />
-        </motion.div>
+        <ChevronDown
+          className={`size-4 shrink-0 transition-all duration-200 ${
+            isOpen
+              ? "rotate-180 text-amber-600"
+              : "text-stone-400 group-hover:text-stone-600"
+          }`}
+        />
       </button>
 
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="absolute z-50 w-full mt-2 bg-white/95 backdrop-blur-xl border border-stone-200/80 rounded-xl shadow-xl max-h-80 flex flex-col overflow-hidden ring-1 ring-black/5"
-          >
+      {isOpen && (
+        <div className="absolute z-50 w-full mt-2 bg-white/95 backdrop-blur-xl border border-stone-200/80 rounded-xl shadow-xl max-h-80 flex flex-col overflow-hidden ring-1 ring-black/5 transition-all duration-150 ease-out">
             <div className="p-2 border-b border-stone-100/80 bg-stone-50/50 backdrop-blur-sm sticky top-0 z-10">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-stone-400" />
@@ -222,6 +222,8 @@ export default function PersonSelector({
                             {person.avatar_url ? (
                               <Image
                                 unoptimized
+                                loading="lazy"
+                                decoding="async"
                                 src={person.avatar_url}
                                 alt={person.full_name}
                                 width={32}
@@ -282,9 +284,8 @@ export default function PersonSelector({
                 </div>
               )}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+      )}
     </div>
   );
 }

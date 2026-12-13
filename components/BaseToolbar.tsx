@@ -1,11 +1,14 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
 import { Filter } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useDashboard } from "./DashboardContext";
-import ExportButton from "./ExportButton";
+import { useDashboardActions, useDashboardView } from "./DashboardContext";
+
+const ExportButton = dynamic(() => import("./ExportButton"), {
+  ssr: false,
+});
 
 export interface BaseToolbarProps {
   hideDaughtersInLaw: boolean;
@@ -44,7 +47,8 @@ export default function BaseToolbar({
   inline = false,
   children,
 }: BaseToolbarProps) {
-  const { showAvatar, setShowAvatar } = useDashboard();
+  const { showAvatar } = useDashboardView();
+  const { setShowAvatar } = useDashboardActions();
   const [showFilters, setShowFilters] = useState(false);
   const filtersRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
@@ -101,93 +105,85 @@ export default function BaseToolbar({
           </span>
         </button>
 
-        <AnimatePresence>
-          {showFilters && (
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-              className="absolute top-full right-0 mt-2 w-48 bg-white/95 backdrop-blur-xl shadow-xl border border-stone-200/60 rounded-2xl p-4 flex flex-col gap-3 z-50"
-            >
-              {!hideAvatarOption && (
-                <>
-                  <div className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">
-                    HIỂN THỊ
-                  </div>
-                  <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                    <input
-                      type="checkbox"
-                      checked={!showAvatar}
-                      onChange={(e) => setShowAvatar(!e.target.checked)}
-                      className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                    />
-                    Tối giản
-                  </label>
-                  <div className="h-px w-full bg-stone-100 my-1" />
-                </>
-              )}
+        {showFilters && (
+          <div className="absolute top-full right-0 mt-2 w-48 bg-white/95 backdrop-blur-xl shadow-xl border border-stone-200/60 rounded-2xl p-4 flex flex-col gap-3 z-50 transition-all duration-150 ease-out">
+            {!hideAvatarOption && (
+              <>
+                <div className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">
+                  HIỂN THỊ
+                </div>
+                <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+                  <input
+                    type="checkbox"
+                    checked={!showAvatar}
+                    onChange={(e) => setShowAvatar(!e.target.checked)}
+                    className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+                  />
+                  Tối giản
+                </label>
+                <div className="h-px w-full bg-stone-100 my-1" />
+              </>
+            )}
 
-              <div className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">
-                LỌC DỮ LIỆU
-              </div>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={hideDaughtersInLaw}
-                  onChange={(e) => setHideDaughtersInLaw(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                />
-                Ẩn dâu
-              </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={hideSonsInLaw}
-                  onChange={(e) => setHideSonsInLaw(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                />
-                Ẩn rể
-              </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={hideDaughters}
-                  onChange={(e) => setHideDaughters(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                />
-                Ẩn con gái
-              </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={hideSons}
-                  onChange={(e) => setHideSons(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                />
-                Ẩn con trai
-              </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={hideMales}
-                  onChange={(e) => setHideMales(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                />
-                Ẩn nam
-              </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={hideFemales}
-                  onChange={(e) => setHideFemales(e.target.checked)}
-                  className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
-                />
-                Ẩn nữ
-              </label>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            <div className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">
+              LỌC DỮ LIỆU
+            </div>
+            <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={hideDaughtersInLaw}
+                onChange={(e) => setHideDaughtersInLaw(e.target.checked)}
+                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              Ẩn dâu
+            </label>
+            <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={hideSonsInLaw}
+                onChange={(e) => setHideSonsInLaw(e.target.checked)}
+                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              Ẩn rể
+            </label>
+            <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={hideDaughters}
+                onChange={(e) => setHideDaughters(e.target.checked)}
+                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              Ẩn con gái
+            </label>
+            <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={hideSons}
+                onChange={(e) => setHideSons(e.target.checked)}
+                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              Ẩn con trai
+            </label>
+            <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={hideMales}
+                onChange={(e) => setHideMales(e.target.checked)}
+                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              Ẩn nam
+            </label>
+            <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={hideFemales}
+                onChange={(e) => setHideFemales(e.target.checked)}
+                className="rounded text-amber-600 focus:ring-amber-500 cursor-pointer size-4"
+              />
+              Ẩn nữ
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Export Button */}

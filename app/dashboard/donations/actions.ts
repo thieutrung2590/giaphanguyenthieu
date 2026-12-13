@@ -1,7 +1,8 @@
 "use server";
 
+import { CACHE_TAGS } from "@/utils/cache/familyCache";
 import { getSupabase } from "@/utils/supabase/queries";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 export async function addDonation(formData: FormData) {
   const supabase = await getSupabase();
@@ -20,6 +21,7 @@ export async function addDonation(formData: FormData) {
   }
 
   // Yêu cầu Next.js tải lại dữ liệu mới nhất cho trang này
+  revalidateTag(CACHE_TAGS.DONATIONS, { expire: 0 });
   revalidatePath("/dashboard/donations");
   return { success: true };
 }
@@ -37,6 +39,7 @@ export async function addExpense(formData: FormData) {
   ]);
 
   if (error) return { error: error.message };
+  revalidateTag(CACHE_TAGS.DONATIONS, { expire: 0 });
   revalidatePath("/dashboard/donations");
   return { success: true };
 }

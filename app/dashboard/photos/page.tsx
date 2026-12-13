@@ -1,21 +1,17 @@
 import React from 'react';
-import { getSupabase, getIsAdmin } from '@/utils/supabase/queries';
+import { getIsAdmin } from '@/utils/supabase/queries';
+import { getCachedPhotosList } from '@/utils/cache/familyCache';
 import PhotoUpload from '@/components/PhotoUpload';
 import { generateSignedUrl } from '@/utils/signUrl';
 
 // 1. Nhúng Component PhotoCard thay vì viết trực tiếp giao diện
 import PhotoCard from '@/components/PhotoCard';
 
-export const revalidate = 0;
-
 export default async function PhotosPage() {
-  const supabase = await getSupabase();
-  const isAdmin = await getIsAdmin();
-  
-  const { data: photos, error } = await supabase
-    .from('photos')
-    .select('*')
-    .order('created_at', { ascending: false });
+  const [isAdmin, { photos, error }] = await Promise.all([
+    getIsAdmin(),
+    getCachedPhotosList(),
+  ]);
 
   return (
     <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
@@ -50,7 +46,7 @@ export default async function PhotosPage() {
           })
         ) : (
           <div className="col-span-full flex flex-col items-center justify-center py-16 text-stone-500 border-2 border-dashed border-stone-200 rounded-2xl bg-stone-50">
-            <svg className="w-12 h-12 mb-3 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <svg className="w-12 h-12 mb-3 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
             <p className="font-medium text-stone-700">Chưa có bức ảnh nào</p>
             <p className="text-sm mt-1">Hãy sử dụng nút tải lên phía trên để thêm bức ảnh đầu tiên.</p>
           </div>

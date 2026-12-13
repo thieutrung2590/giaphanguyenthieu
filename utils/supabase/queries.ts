@@ -1,6 +1,7 @@
 import { Profile } from "@/types";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 // Hàm này được cache lại để đảm bảo chỉ tạo 1 Supabase Client duy nhất cho mỗi request
@@ -18,6 +19,21 @@ export const getUser = cache(async () => {
   return user;
 });
 
+const getProfileById = cache(async (id: string) => {
+  const supabase = await getSupabase();
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("id, role, is_active, created_at, updated_at")
+    .eq("id", id)
+    .single();
+
+  if (error && (error.code === "PGRST205" || error.code === "42P01")) {
+    redirect("/setup");
+  }
+
+  return profile as Profile | null;
+});
+
 export const getProfile = cache(async (userId?: string) => {
   let id = userId;
   if (!id) {
@@ -26,14 +42,7 @@ export const getProfile = cache(async (userId?: string) => {
     id = user.id;
   }
 
-  const supabase = await getSupabase();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  return profile as Profile | null;
+  return getProfileById(id);
 });
 
 export const getIsAdmin = cache(async () => {

@@ -1,6 +1,8 @@
+import FamilyDataPrefetcher from "@/components/FamilyDataPrefetcher";
+import { getCachedEventsPayload } from "@/utils/cache/familyCache";
 import { getTodayLunar } from "@/utils/dateHelpers";
 import { computeEvents } from "@/utils/eventHelpers";
-import { getIsAdmin, getSupabase } from "@/utils/supabase/queries";
+import { getIsAdmin } from "@/utils/supabase/queries";
 import {
   ArrowRight,
   BarChart2,
@@ -55,21 +57,12 @@ interface Feature {
 }
 
 export default async function DashboardLaunchpad() {
-  const isAdmin = await getIsAdmin();
-  const supabase = await getSupabase();
+  const [isAdmin, { persons, customEvents }] = await Promise.all([
+    getIsAdmin(),
+    getCachedEventsPayload(),
+  ]);
 
-  /* ── Fetch events data ────────────────────────────────────────── */
-  const { data: persons } = await supabase
-    .from("persons")
-    .select(
-      "id, full_name, birth_year, birth_month, birth_day, death_year, death_month, death_day, death_lunar_year, death_lunar_month, death_lunar_day, is_deceased",
-    );
-
-  const { data: customEvents } = await supabase
-    .from("custom_events")
-    .select("id, name, content, event_date, location, created_by");
-
-  const allEvents = computeEvents(persons ?? [], customEvents ?? []);
+  const allEvents = computeEvents(persons, customEvents);
   
   // Dọn dẹp logic: Tính toán trước tất cả thông tin sự kiện để JSX phía dưới được sạch sẽ
   const mappedUpcomingEvents = allEvents
@@ -217,6 +210,7 @@ export default async function DashboardLaunchpad() {
 
   return (
     <main className="flex-1 flex flex-col p-4 sm:p-8 max-w-7xl mx-auto w-full">
+      <FamilyDataPrefetcher />
       {/* ── Today's Date & Upcoming Events ─────────────────── */}
       <Link
         href="/dashboard/events"

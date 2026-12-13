@@ -3,8 +3,25 @@
 import PersonCard from "@/components/PersonCard";
 import { Person, Relationship } from "@/types";
 import { ArrowUpDown, Filter, Plus, Search } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useDashboard } from "./DashboardContext";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDashboardActions } from "./DashboardContext";
+
+const INITIAL_VISIBLE_GENERATIONS = 3;
+const GENERATION_BATCH_SIZE = 2;
+const INITIAL_VISIBLE_FLAT = 60;
+const FLAT_BATCH_SIZE = 60;
+
+interface FamilyGroupRenderData {
+  key: string;
+  label: string | null;
+  coupleGroups: Person[][];
+}
+
+interface GenerationSectionData {
+  gen: number;
+  families: FamilyGroupRenderData[];
+  totalFamilies: number;
+}
 
 export default function DashboardMemberList({
   initialPersons,
@@ -15,17 +32,27 @@ export default function DashboardMemberList({
   relationships?: Relationship[];
   canEdit?: boolean;
 }) {
-  const { setShowCreateMember } = useDashboard();
+  const { setShowCreateMember } = useDashboardActions();
   const [searchTerm, setSearchTerm] = useState("");
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [sortOption, setSortOption] = useState("generation_asc");
-
   const [filterOption, setFilterOption] = useState("all");
 
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const personMap = useMemo(() => {
+    const map = new Map<string, Person>();
+    for (const p of initialPersons) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [initialPersons]);
+
   const filteredPersons = useMemo(() => {
+    const query = deferredSearchTerm.trim().toLowerCase();
     return initialPersons.filter((person) => {
-      const matchesSearch = (person.full_name || "")
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+      const matchesSearch =
+        !query || (person.full_name || "").toLowerCase().includes(query);
 
       let matchesFilter = true;
       switch (filterOption) {
@@ -55,7 +82,7 @@ export default function DashboardMemberList({
 
       return matchesSearch && matchesFilter;
     });
-  }, [initialPersons, searchTerm, filterOption]);
+  }, [initialPersons, deferredSearchTerm, filterOption]);
 
   const { parentsOf, spousesOf } = useMemo(() => {
     const pOf = new Map<string, string[]>();
@@ -80,57 +107,50 @@ export default function DashboardMemberList({
     return { parentsOf: pOf, spousesOf: sOf };
   }, [relationships]);
 
-  const sortedPersons = useMemo(() => {
-    // If not sorting by generation, use simple flat sort
-    if (!sortOption.includes("generation")) {
-      return [...filteredPersons].sort((a, b) => {
-        switch (sortOption) {
-          case "birth_asc":
-            return (a.birth_year || 9999) - (b.birth_year || 9999);
-          case "birth_desc":
-            return (b.birth_year || 0) - (a.birth_year || 0);
-          case "name_asc":
-            return (a.full_name || "").localeCompare((b.full_name || ""), "vi");
-          case "name_desc":
-            return (b.full_name || "").localeCompare((a.full_name || ""), "vi");
-          case "updated_desc":
-            return (
-              new Date(b.updated_at || 0).getTime() -
-              new Date(a.updated_at || 0).getTime()
-            );
-          case "updated_asc":
-            return (
-              new Date(a.updated_at || 0).getTime() -
-              new Date(b.updated_at || 0).getTime()
-            );
-          default:
-            return 0;
-        }
-      });
-    }
+  const isGenerationSort = sortOption.includes("generation");
 
-    // --- Complex Generation Sorting (Grouped by Family) ---
-    // 1. Build basic maps
-    const personMap = new Map<string, Person>();
-    initialPersons.forEach((p) => personMap.set(p.id, p));
+  const sortedFlatPersons = useMemo(() => {
+    if (isGenerationSort) return [] as Person[];
 
-    // 2. Determine "Family Groups" within the same generation
-    // We group people if they share the same parents, OR if they are spouses
-    // A family groupId will be derived from:
-    // a) Their parents' IDs (sorted and joined)
-    // b) If no parents, their own ID (or their spouse's, whoever is sorted first)
+    return [...filteredPersons].sort((a, b) => {
+      switch (sortOption) {
+        case "birth_asc":
+          return (a.birth_year || 9999) - (b.birth_year || 9999);
+        case "birth_desc":
+          return (b.birth_year || 0) - (a.birth_year || 0);
+        case "name_asc":
+          return (a.full_name || "").localeCompare(b.full_name || "", "vi");
+        case "name_desc":
+          return (b.full_name || "").localeCompare(a.full_name || "", "vi");
+        case "updated_desc":
+          return (
+            new Date(b.updated_at || 0).getTime() -
+            new Date(a.updated_at || 0).getTime()
+          );
+        case "updated_asc":
+          return (
+            new Date(a.updated_at || 0).getTime() -
+            new Date(b.updated_at || 0).getTime()
+          );
+        default:
+          return 0;
+      }
+    });
+  }, [filteredPersons, sortOption, isGenerationSort]);
+
+  const generationSections = useMemo<GenerationSectionData[]>(() => {
+    if (!isGenerationSort || filteredPersons.length === 0) return [];
+
+    // 1. Determine "Family Groups"
     const getGroupId = (personId: string) => {
       const parents = parentsOf.get(personId) || [];
       if (parents.length > 0) {
-        // Has parents -> group by parents
         return "parents_" + [...parents].sort().join("_");
       }
 
-      // No parents -> check spouses
       const spouses = spousesOf.get(personId) || [];
       if (spouses.length > 0) {
         const allPartners = [personId, ...spouses].sort();
-        // Check if any partner has parents
         for (const p of allPartners) {
           const pt = parentsOf.get(p);
           if (pt && pt.length > 0) {
@@ -143,24 +163,15 @@ export default function DashboardMemberList({
       return "individual_" + personId;
     };
 
-    // 3. Group the filtered persons into their families
     const families = new Map<string, Person[]>();
-    filteredPersons.forEach((p) => {
+    for (const p of filteredPersons) {
       const groupId = getGroupId(p.id);
       if (!families.has(groupId)) families.set(groupId, []);
       families.get(groupId)!.push(p);
-    });
+    }
 
-    // 4. Sort families and persons within families
-    // To sort families, we need a representative "score" based on the parents' birth order
-    // or the primary member's birth order/birth year.
-    const getFamilyScore = (groupId: string, members: Person[]) => {
-      // Find the "core" member (usually the bloodline, not in-law)
-      // Bloodline members usually have parents in the system or are not-in-law
+    const getFamilyScore = (members: Person[]) => {
       const coreMember = members.find((m) => !m.is_in_law) || members[0];
-
-      // Score is represented as an array [generation, parentBirthOrder, ownBirthOrder, birthYear]
-      // We only care about parentBirthOrder and ownBirthOrder for sorting families.
       const parents = parentsOf.get(coreMember.id) || [];
       let parentBirthOrder = 999;
       if (parents.length > 0) {
@@ -176,8 +187,8 @@ export default function DashboardMemberList({
     };
 
     const sortedGroups = Array.from(families.entries()).sort((a, b) => {
-      const scoreA = getFamilyScore(a[0], a[1]);
-      const scoreB = getFamilyScore(b[0], b[1]);
+      const scoreA = getFamilyScore(a[1]);
+      const scoreB = getFamilyScore(b[1]);
 
       if (scoreA.parentBirthOrder !== scoreB.parentBirthOrder) {
         return scoreA.parentBirthOrder - scoreB.parentBirthOrder;
@@ -188,22 +199,25 @@ export default function DashboardMemberList({
       return scoreA.birthYear - scoreB.birthYear;
     });
 
-    // 5. Flatten the grouped and sorted families
     const finalSorted: Array<Person & { _familyId?: string }> = [];
-    sortedGroups.forEach(([groupId, members]) => {
-      // Sort within the family (Siblings by birth order, spouses follow their partner)
+    for (const [groupId, members] of sortedGroups) {
+      const membersSet = new Set(members.map((m) => m.id));
       const getBloodlineRef = (p: Person) => {
         if (!p.is_in_law) return p;
         const spIds = spousesOf.get(p.id) || [];
-        const bloodlineSpouse = members.find((m) => spIds.includes(m.id) && !m.is_in_law);
-        return bloodlineSpouse || p;
+        for (const spId of spIds) {
+          if (membersSet.has(spId)) {
+            const spObj = personMap.get(spId);
+            if (spObj && !spObj.is_in_law) return spObj;
+          }
+        }
+        return p;
       };
 
       members.sort((a, b) => {
         const refA = getBloodlineRef(a);
         const refB = getBloodlineRef(b);
 
-        // Different bloodline partner -> sort by the bloodline partner's order/age
         if (refA.id !== refB.id) {
           if ((refA.birth_order || 999) !== (refB.birth_order || 999)) {
             return (refA.birth_order || 999) - (refB.birth_order || 999);
@@ -211,45 +225,203 @@ export default function DashboardMemberList({
           return (refA.birth_year || 9999) - (refB.birth_year || 9999);
         }
 
-        // Same bloodline partner (e.g. one is bloodline, other is spouse)
         if (a.is_in_law !== b.is_in_law) {
-          return a.is_in_law ? 1 : -1; // Bloodline first
+          return a.is_in_law ? 1 : -1;
         }
-        
-        // Both are spouses or both bloodline? Sort by age
+
         return (a.birth_year || 9999) - (b.birth_year || 9999);
       });
-      finalSorted.push(...members.map(m => ({ ...m, _familyId: groupId })));
-    });
 
-    // 6. Handle master generation_asc / generation_desc
-    // `finalSorted` is now sorted ascending by family grouping and within family.
-    // However, they might be mixed generations if we didn't strictly group by generation first.
-    // Actually, the rendering code groups by generation AFTER this sort.
-    // So if the outer sort wants desc, we just reverse the intra-generation logic?
-    // Wait, the rendering code `Object.entries(...reduce(...))` groups by `generation`.
-    // Then it sorts the generation keys.
-    // Inside a single generation bucket, it preserves the array order.
-    // So we just need to ensure the array provided to reduce is correctly ordered ascending.
-    // If sortOption === 'generation_desc', the rendering sorts keys descending, but should it reverse within the generation?
-    // Usually families are still displayed older->younger even if generations are grouped Z-A.
-    // We will apply a default ascending flow to `finalSorted`.
-
-    // If generation_desc is strictly needed across the whole list (if not grouped by UI later),
-    // we'd sort by generation here. But since UI groups by generation, we just return `finalSorted`.
-    // Let's ensure generation is the primary sort key just in case.
-    finalSorted.sort((a, b) => {
-      const genA = a.generation || 999;
-      const genB = b.generation || 999;
-      if (genA !== genB) {
-        return sortOption === "generation_desc" ? genB - genA : genA - genB;
+      for (const m of members) {
+        finalSorted.push({ ...m, _familyId: groupId });
       }
-      // If same generation, preserve the family sorting we just did
-      return 0;
-    });
+    }
 
-    return finalSorted;
-  }, [filteredPersons, sortOption, initialPersons, parentsOf, spousesOf]);
+    // Group by generation
+    const byGeneration = new Map<
+      number,
+      Array<Person & { _familyId?: string }>
+    >();
+    for (const person of finalSorted) {
+      const gen = person.generation || 0;
+      if (!byGeneration.has(gen)) byGeneration.set(gen, []);
+      byGeneration.get(gen)!.push(person);
+    }
+
+    const sortedGens = Array.from(byGeneration.entries()).sort(
+      ([genA], [genB]) => {
+        if (genA === 0 && genB === 0) return 0;
+        if (genA === 0) return 1;
+        if (genB === 0) return -1;
+        return sortOption === "generation_desc" ? genB - genA : genA - genB;
+      },
+    );
+
+    return sortedGens.map(([gen, genPersons]) => {
+      const familiesMap = new Map<string, Person[]>();
+      for (const p of genPersons) {
+        const fid = (p as Person & { _familyId?: string })._familyId || "unknown";
+        if (!familiesMap.has(fid)) familiesMap.set(fid, []);
+        familiesMap.get(fid)!.push(p);
+      }
+
+      const familyEntries = Array.from(familiesMap.entries());
+      const renderedFamilies: FamilyGroupRenderData[] = familyEntries.map(
+        ([fid, famPersons], idx) => {
+          const firstBloodline =
+            famPersons.find((p) => !p.is_in_law) || famPersons[0];
+          const parentIds = parentsOf.get(firstBloodline.id) || [];
+          const parentNames = parentIds
+            .map((id) => personMap.get(id)?.full_name)
+            .filter(Boolean)
+            .join(" & ");
+
+          const label = parentNames
+            ? `Con của: ${parentNames}`
+            : familyEntries.length > 1
+              ? `Gia đình ${idx + 1}`
+              : null;
+
+          // Build O(1) lookup within famPersons
+          const famPersonById = new Map<string, Person>(
+            famPersons.map((m) => [m.id, m]),
+          );
+          const coupleGroups: Person[][] = [];
+          const placed = new Set<string>();
+
+          for (const p of famPersons) {
+            if (placed.has(p.id)) continue;
+            const group = [p];
+            placed.add(p.id);
+
+            const queue = [p.id];
+            while (queue.length > 0) {
+              const curr = queue.shift()!;
+              const spIds = spousesOf.get(curr) || [];
+              for (const spId of spIds) {
+                if (!placed.has(spId)) {
+                  const spObj = famPersonById.get(spId);
+                  if (spObj) {
+                    group.push(spObj);
+                    placed.add(spId);
+                    queue.push(spId);
+                  }
+                }
+              }
+            }
+
+            group.sort((a, b) => {
+              if (a.is_in_law !== b.is_in_law) return a.is_in_law ? 1 : -1;
+              return (a.birth_year || 9999) - (b.birth_year || 9999);
+            });
+
+            coupleGroups.push(group);
+          }
+
+          return {
+            key: `${gen}-${fid}-${idx}`,
+            label,
+            coupleGroups,
+          };
+        },
+      );
+
+      return {
+        gen,
+        families: renderedFamilies,
+        totalFamilies: renderedFamilies.length,
+      };
+    });
+  }, [
+    isGenerationSort,
+    filteredPersons,
+    parentsOf,
+    spousesOf,
+    personMap,
+    sortOption,
+  ]);
+
+  // Progressive rendering limits (automatically reset when filter/search/sort changes)
+  const listResetKey = `${deferredSearchTerm}|${filterOption}|${sortOption}|${initialPersons.length}`;
+
+  const [genLimitState, setGenLimitState] = useState({
+    key: listResetKey,
+    limit: INITIAL_VISIBLE_GENERATIONS,
+  });
+  const visibleGenCount =
+    genLimitState.key === listResetKey
+      ? genLimitState.limit
+      : INITIAL_VISIBLE_GENERATIONS;
+
+  const [flatLimitState, setFlatLimitState] = useState({
+    key: listResetKey,
+    limit: INITIAL_VISIBLE_FLAT,
+  });
+  const visibleFlatCount =
+    flatLimitState.key === listResetKey
+      ? flatLimitState.limit
+      : INITIAL_VISIBLE_FLAT;
+
+  const hasMoreItems = isGenerationSort
+    ? visibleGenCount < generationSections.length
+    : visibleFlatCount < sortedFlatPersons.length;
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !hasMoreItems) return;
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          if (isGenerationSort) {
+            setGenLimitState((prev) => {
+              const curr =
+                prev.key === listResetKey
+                  ? prev.limit
+                  : INITIAL_VISIBLE_GENERATIONS;
+              return {
+                key: listResetKey,
+                limit: Math.min(
+                  curr + GENERATION_BATCH_SIZE,
+                  generationSections.length,
+                ),
+              };
+            });
+          } else {
+            setFlatLimitState((prev) => {
+              const curr =
+                prev.key === listResetKey ? prev.limit : INITIAL_VISIBLE_FLAT;
+              return {
+                key: listResetKey,
+                limit: Math.min(
+                  curr + FLAT_BATCH_SIZE,
+                  sortedFlatPersons.length,
+                ),
+              };
+            });
+          }
+        }
+      },
+      { rootMargin: "320px 0px" },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    hasMoreItems,
+    isGenerationSort,
+    listResetKey,
+    generationSections.length,
+    sortedFlatPersons.length,
+  ]);
+
+  const visibleSections = isGenerationSort
+    ? generationSections.slice(0, visibleGenCount)
+    : [];
+  const visibleFlatPersons = !isGenerationSort
+    ? sortedFlatPersons.slice(0, visibleFlatCount)
+    : [];
 
   return (
     <>
@@ -347,153 +519,135 @@ export default function DashboardMemberList({
         </div>
       </div>
 
-      {sortedPersons.length > 0 ? (
-        sortOption.includes("generation") ? (
-          <div className="space-y-12">
-            {Object.entries(
-              sortedPersons.reduce(
-                (acc, person) => {
-                  const gen = person.generation || 0;
-                  if (!acc[gen]) acc[gen] = [];
-                  acc[gen].push(person);
-                  return acc;
-                },
-                {} as Record<number, Person[]>,
-              ),
-            )
-              .sort(([genA], [genB]) => {
-                const a = Number(genA);
-                const b = Number(genB);
-                if (a === 0 && b === 0) return 0;
-                if (a === 0) return 1;
-                if (b === 0) return -1;
-                if (sortOption === "generation_desc") {
-                  return b - a;
-                }
-                return a - b;
-              })
-              .map(([gen, persons]) => {
-                const familiesMap = new Map<string, typeof persons>();
-                persons.forEach((p) => {
-                  const fid = (p as Person & { _familyId?: string })._familyId || "unknown";
-                  if (!familiesMap.has(fid)) familiesMap.set(fid, []);
-                  familiesMap.get(fid)!.push(p);
-                });
+      {filteredPersons.length > 0 ? (
+        <>
+          {isGenerationSort ? (
+            <div className="space-y-12">
+              {visibleSections.map((section) => (
+                <div key={section.gen} className="space-y-6">
+                  <div className="flex items-center gap-3">
+                    <div className="h-px flex-1 bg-stone-200"></div>
+                    <h3 className="text-lg font-serif font-bold text-amber-800 bg-amber-50 px-4 py-1.5 rounded-full border border-amber-200/50 shadow-sm">
+                      {section.gen === 0
+                        ? "Chưa xác định đời"
+                        : `Đời thứ ${section.gen}`}
+                    </h3>
+                    <div className="h-px flex-1 bg-stone-200"></div>
+                  </div>
+                  <div className="space-y-12">
+                    {section.families.map((fam) => (
+                      <div
+                        key={fam.key}
+                        className="relative bg-white border border-stone-300 rounded-[2.5rem] p-5 sm:p-8 shadow-sm [content-visibility:auto] [contain-intrinsic-size:1px_140px]"
+                      >
+                        {fam.label && (
+                          <div className="absolute -top-3 left-8 px-3 py-0.5 bg-stone-100 text-xs font-bold text-stone-600 uppercase tracking-widest border border-stone-300 rounded-full shadow-sm z-20">
+                            {fam.label}
+                          </div>
+                        )}
+                        <div
+                          className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10 ${section.totalFamilies > 1 ? "pt-2" : ""}`}
+                        >
+                          {fam.coupleGroups.map((group, gIdx) => {
+                            const isCouple = group.length > 1;
+                            const colSpanClass =
+                              group.length === 2
+                                ? "md:col-span-2"
+                                : group.length >= 3
+                                  ? "md:col-span-2 lg:col-span-3"
+                                  : "col-span-1";
+                            const innerGridClass =
+                              group.length === 2
+                                ? "md:grid-cols-2"
+                                : group.length >= 3
+                                  ? "md:grid-cols-2 lg:grid-cols-3"
+                                  : "grid-cols-1";
 
-                return (
-                  <div key={gen} className="space-y-6">
-                    <div className="flex items-center gap-3">
-                      <div className="h-px flex-1 bg-stone-200"></div>
-                      <h3 className="text-lg font-serif font-bold text-amber-800 bg-amber-50 px-4 py-1.5 rounded-full border border-amber-200/50 shadow-sm">
-                        {gen === "0" ? "Chưa xác định đời" : `Đời thứ ${gen}`}
-                      </h3>
-                      <div className="h-px flex-1 bg-stone-200"></div>
-                    </div>
-                    <div className="space-y-12">
-                      {Array.from(familiesMap.values()).map((famPersons, idx) => (
-                        <div key={idx} className="relative bg-white border border-stone-300 rounded-[2.5rem] p-5 sm:p-8 shadow-sm">
-                          {(() => {
-                            const firstBloodline = famPersons.find(p => !p.is_in_law) || famPersons[0];
-                            const parentIds = parentsOf.get(firstBloodline.id) || [];
-                            const parents = parentIds.map(id => initialPersons.find(p => p.id === id)).filter(Boolean) as Person[];
-                            const parentNames = parents.map(p => p.full_name).join(" & ");
-                            
-                            const label = parentNames ? `Con của: ${parentNames}` : (familiesMap.size > 1 ? `Gia đình ${idx + 1}` : null);
-                            
-                            if (!label) return null;
-                            
                             return (
-                              <div className="absolute -top-3 left-8 px-3 py-0.5 bg-stone-100 text-xs font-bold text-stone-600 uppercase tracking-widest border border-stone-300 rounded-full shadow-sm z-20">
-                                {label}
+                              <div
+                                key={gIdx}
+                                className={`relative ${colSpanClass}`}
+                              >
+                                {isCouple && (
+                                  <>
+                                    {/* Desktop & Tablet background */}
+                                    <div className="hidden sm:block absolute -inset-3 lg:-inset-4 bg-amber-50/70 border border-amber-200/80 rounded-4xl shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] z-0"></div>
+                                    {/* Mobile background */}
+                                    <div className="sm:hidden absolute -inset-2 bg-amber-50/70 border border-amber-200/80 rounded-3xl shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] z-0"></div>
+                                  </>
+                                )}
+                                <div
+                                  className={`relative z-10 grid grid-cols-1 ${innerGridClass} gap-y-6 lg:gap-x-6 h-full`}
+                                >
+                                  {group.map((person, pIdx) => (
+                                    <div
+                                      key={person.id}
+                                      className="relative h-full flex flex-col"
+                                    >
+                                      <PersonCard person={person} />
+                                      {/* Visual link between spouses (desktop >= md) */}
+                                      {isCouple && pIdx < group.length - 1 && (
+                                        <div className="hidden md:block absolute top-[50%] -right-3 w-6 h-0.5 bg-amber-300 z-10 translate-x-1/2"></div>
+                                      )}
+                                      {/* Visual link between spouses (mobile < md) */}
+                                      {isCouple && pIdx < group.length - 1 && (
+                                        <div className="md:hidden absolute -bottom-6 left-1/2 w-0.5 h-6 bg-amber-300 z-10 -translate-x-1/2"></div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
                             );
-                          })()}
-                          <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10 ${familiesMap.size > 1 ? 'pt-2' : ''}`}>
-                            {(() => {
-                              // Group famPersons into couple groups strictly by spouse relationships
-                              const coupleGroups: Person[][] = [];
-                              const placed = new Set<string>();
-
-                              for (const p of famPersons) {
-                                if (placed.has(p.id)) continue;
-                                const group = [p];
-                                placed.add(p.id);
-
-                                // Find all spouses connected to this person
-                                const queue = [p.id];
-                                while (queue.length > 0) {
-                                  const curr = queue.shift()!;
-                                  const spIds = spousesOf.get(curr) || [];
-                                  for (const spId of spIds) {
-                                    if (!placed.has(spId)) {
-                                      const spObj = famPersons.find(m => m.id === spId);
-                                      if (spObj) {
-                                        group.push(spObj);
-                                        placed.add(spId);
-                                        queue.push(spId);
-                                      }
-                                    }
-                                  }
-                                }
-
-                                // Sort the couple: bloodline first, then by age
-                                group.sort((a, b) => {
-                                  if (a.is_in_law !== b.is_in_law) return a.is_in_law ? 1 : -1;
-                                  return (a.birth_year || 9999) - (b.birth_year || 9999);
-                                });
-
-                                coupleGroups.push(group);
-                              }
-                              
-                              return coupleGroups.map((group, gIdx) => {
-                                const isCouple = group.length > 1;
-                                const colSpanClass = group.length === 2 ? 'md:col-span-2' : group.length >= 3 ? 'md:col-span-2 lg:col-span-3' : 'col-span-1';
-                                const innerGridClass = group.length === 2 ? 'md:grid-cols-2' : group.length >= 3 ? 'md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1';
-
-                                return (
-                                  <div key={gIdx} className={`relative ${colSpanClass}`}>
-                                    {isCouple && (
-                                      <>
-                                        {/* Desktop & Tablet background */}
-                                        <div className="hidden sm:block absolute -inset-3 lg:-inset-4 bg-amber-50/70 border border-amber-200/80 rounded-4xl shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] z-0"></div>
-                                        {/* Mobile background */}
-                                        <div className="sm:hidden absolute -inset-2 bg-amber-50/70 border border-amber-200/80 rounded-3xl shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] z-0"></div>
-                                      </>
-                                    )}
-                                    <div className={`relative z-10 grid grid-cols-1 ${innerGridClass} gap-y-6 lg:gap-x-6 h-full`}>
-                                      {group.map((person, pIdx) => (
-                                        <div key={person.id} className="relative h-full flex flex-col">
-                                          <PersonCard person={person} />
-                                          {/* Visual link between spouses (desktop >= md) */}
-                                          {isCouple && pIdx < group.length - 1 && (
-                                            <div className="hidden md:block absolute top-[50%] -right-3 w-6 h-0.5 bg-amber-300 z-10 translate-x-1/2"></div>
-                                          )}
-                                          {/* Visual link between spouses (mobile < md) */}
-                                          {isCouple && pIdx < group.length - 1 && (
-                                            <div className="md:hidden absolute -bottom-6 left-1/2 w-0.5 h-6 bg-amber-300 z-10 -translate-x-1/2"></div>
-                                          )}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                );
-                              });
-                            })()}
-                          </div>
+                          })}
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ))}
                   </div>
-                );
-              })}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sortedPersons.map((person) => (
-              <PersonCard key={person.id} person={person} />
-            ))}
-          </div>
-        )
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {visibleFlatPersons.map((person) => (
+                <div
+                  key={person.id}
+                  className="[content-visibility:auto] [contain-intrinsic-size:1px_140px]"
+                >
+                  <PersonCard person={person} />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {hasMoreItems && (
+            <div
+              ref={sentinelRef}
+              className="mt-8 flex flex-col items-center justify-center gap-3 py-4"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (isGenerationSort) {
+                    setGenLimitState({
+                      key: listResetKey,
+                      limit: generationSections.length,
+                    });
+                  } else {
+                    setFlatLimitState({
+                      key: listResetKey,
+                      limit: sortedFlatPersons.length,
+                    });
+                  }
+                }}
+                className="px-5 py-2 rounded-full bg-white hover:bg-amber-50 text-stone-700 hover:text-amber-800 border border-stone-200/80 hover:border-amber-300 text-sm font-semibold shadow-sm transition-colors"
+              >
+                {isGenerationSort
+                  ? `Hiển thị tất cả (còn ${generationSections.length - visibleGenCount} đời)`
+                  : `Hiển thị tất cả (còn ${sortedFlatPersons.length - visibleFlatCount} thành viên)`}
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="text-center py-12 text-stone-400 italic">
           {initialPersons.length > 0

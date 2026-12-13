@@ -1,6 +1,9 @@
 "use client";
 
+import { invalidateFamilyCache } from "@/app/actions/cache";
 import { Person, Relationship } from "@/types";
+import { CACHE_TAGS } from "@/utils/cache/cacheTags";
+import { notifyFamilyDataMutated } from "@/utils/cache/clientFamilyCache";
 import { createClient } from "@/utils/supabase/client";
 import {
   CheckCircle2,
@@ -237,6 +240,8 @@ export default function LineageManager({ persons, relationships }: LineageManage
           }).eq("id", u.id)
         ));
       }
+      await invalidateFamilyCache([CACHE_TAGS.PERSONS]);
+      notifyFamilyDataMutated();
       setApplied(true);
       setUpdates(null);
     } catch (_err) {

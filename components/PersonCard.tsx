@@ -2,7 +2,8 @@
 
 import { Person } from "@/types";
 import Image from "next/image";
-import { useDashboard } from "./DashboardContext";
+import React from "react";
+import { useDashboardActions } from "./DashboardContext";
 import DefaultAvatar from "./DefaultAvatar";
 import { FemaleIcon, MaleIcon } from "./GenderIcons";
 
@@ -10,8 +11,8 @@ interface PersonCardProps {
   person: Person;
 }
 
-export default function PersonCard({ person }: PersonCardProps) {
-  const { setMemberModalId } = useDashboard();
+function PersonCard({ person }: PersonCardProps) {
+  const { setMemberModalId } = useDashboardActions();
 
   const isDeceased = person.is_deceased;
 
@@ -46,6 +47,9 @@ export default function PersonCard({ person }: PersonCardProps) {
           >
             {person.avatar_url ? (
               <Image
+                unoptimized
+                loading="lazy"
+                decoding="async"
                 src={person.avatar_url}
                 alt={person.full_name}
                 width={64}
@@ -58,7 +62,7 @@ export default function PersonCard({ person }: PersonCardProps) {
               <DefaultAvatar gender={person.gender} />
             )}
           </div>
-          
+
           {/* Icon Giới tính nhỏ ở góc */}
           <div
             className={`absolute bottom-0 right-0 size-5 rounded-full ring-2 ring-white shadow-sm flex items-center justify-center ${getGenderStyle(person.gender)}`}
@@ -76,7 +80,7 @@ export default function PersonCard({ person }: PersonCardProps) {
           <h3 className="text-base text-left sm:text-lg font-bold text-stone-900 group-hover:text-amber-700 transition-colors truncate mb-1.5">
             {person.full_name}
           </h3>
-          
+
           {/* NĂM SINH/MẤT: Ép màu đen đậm (text-stone-800) và font-bold */}
           <p className="text-sm font-bold text-stone-800 truncate flex items-center gap-1.5">
             <svg
@@ -108,7 +112,7 @@ export default function PersonCard({ person }: PersonCardProps) {
               {person.is_in_law && (
                 <span
                   className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold uppercase tracking-widest shadow-xs border ${
-                    isDeceased 
+                    isDeceased
                       ? "bg-stone-50 text-stone-600 border-stone-200/60" // Chuyển tem Dâu/Rể thành màu xám nếu đã mất
                       : person.gender === "male"
                         ? "bg-sky-50 text-sky-700 border-sky-200/60"
@@ -125,14 +129,18 @@ export default function PersonCard({ person }: PersonCardProps) {
                 </span>
               )}
               {person.birth_order != null && (
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border uppercase tracking-widest shadow-xs ${isDeceased ? "bg-stone-50 text-stone-600 border-stone-200/60" : "bg-amber-50 text-amber-700 border-amber-200/60"}`}>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border uppercase tracking-widest shadow-xs ${isDeceased ? "bg-stone-50 text-stone-600 border-stone-200/60" : "bg-amber-50 text-amber-700 border-amber-200/60"}`}
+                >
                   {person.birth_order === 1
                     ? "Con trưởng"
                     : `Con thứ ${person.birth_order}`}
                 </span>
               )}
               {person.generation != null && (
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border uppercase tracking-widest shadow-xs ${isDeceased ? "bg-stone-50 text-stone-600 border-stone-200/60" : "bg-emerald-50 text-emerald-700 border-emerald-200/60"}`}>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold border uppercase tracking-widest shadow-xs ${isDeceased ? "bg-stone-50 text-stone-600 border-stone-200/60" : "bg-emerald-50 text-emerald-700 border-emerald-200/60"}`}
+                >
                   Đời thứ {person.generation}
                 </span>
               )}
@@ -148,3 +156,5 @@ export default function PersonCard({ person }: PersonCardProps) {
     </button>
   );
 }
+
+export default React.memo(PersonCard);

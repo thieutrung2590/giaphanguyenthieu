@@ -1,22 +1,22 @@
+import DeferredChatbotWidget from "@/components/DeferredChatbotWidget";
+import ZaloWidget from "@/components/ZaloWidget";
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
 import { Inter, Playfair_Display } from "next/font/google";
 import config from "./config";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/react";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import ZaloWidget from "@/components/ZaloWidget";
-
-const ChatbotWidget = dynamic(() => import("@/components/ChatbotWidget"));
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
   display: "swap",
 });
 
 const playfair = Playfair_Display({
   subsets: ["latin", "vietnamese"],
+  weight: ["600", "700"],
   variable: "--font-playfair",
   display: "swap",
 });
@@ -39,10 +39,10 @@ export default function RootLayout({
         {children}
         <Analytics />
         <SpeedInsights />
-        
+
         {/* Các widget hiển thị toàn cục */}
         <ZaloWidget />
-        <ChatbotWidget />
+        <DeferredChatbotWidget />
       </body>
     </html>
   );

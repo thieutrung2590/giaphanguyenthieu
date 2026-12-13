@@ -1,5 +1,6 @@
 "use client";
 
+import { clearClientFamilyCache } from "@/utils/cache/clientFamilyCache";
 import { createClient } from "@/utils/supabase/client";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,7 @@ export default function LogoutButton() {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
+      await clearClientFamilyCache();
       await supabase.auth.signOut();
       router.push("/login");
       router.refresh(); // Refresh to clear any cached Server Component data

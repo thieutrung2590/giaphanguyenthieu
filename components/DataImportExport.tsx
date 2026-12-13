@@ -2,6 +2,7 @@
 
 import { exportData, importData } from "@/app/actions/data";
 import { Person } from "@/types";
+import { notifyFamilyDataMutated } from "@/utils/cache/clientFamilyCache";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Download, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -178,6 +179,8 @@ export default function DataImportExport() {
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
       }
+
+      notifyFamilyDataMutated();
 
       // CẬP NHẬT TẠI ĐÂY: Xây dựng thông báo thành công cho tất cả các bảng
       const parts = [

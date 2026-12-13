@@ -1,16 +1,13 @@
-import { getIsAdmin, getSupabase } from "@/utils/supabase/queries";
+import { getCachedDonationsData } from "@/utils/cache/familyCache";
+import { getIsAdmin } from "@/utils/supabase/queries";
 import { HeartHandshake, TrendingDown, Wallet, Receipt } from "lucide-react";
 import DonationForm from "./DonationForm";
 import ExpenseForm from "./ExpenseForm";
 
 export default async function DonationsPage() {
-  const isAdmin = await getIsAdmin();
-  const supabase = await getSupabase();
-
-  // 1. Lấy dữ liệu Thu và Chi đồng thời
-  const [{ data: donations }, { data: expenses }] = await Promise.all([
-    supabase.from("donations").select("*").order("donation_date", { ascending: false }),
-    supabase.from("expenses").select("*").order("expense_date", { ascending: false })
+  const [isAdmin, { donations, expenses }] = await Promise.all([
+    getIsAdmin(),
+    getCachedDonationsData(),
   ]);
 
   // 2. Tính toán con số thống kê
