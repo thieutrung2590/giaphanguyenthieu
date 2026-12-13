@@ -103,9 +103,16 @@ export default function DashboardViews({
   const { roots, defaultRootId } = useMemo(() => {
     // 1. Nếu đang xem một Cành cụ thể và cành đó có người đứng đầu:
     if (activeBranch && branchHead) {
+      const branchSelectedRootId =
+        contextRootId && branchMemberIds.has(contextRootId)
+          ? contextRootId
+          : branchHead.id;
+      const rootPerson =
+        personsMap.get(branchSelectedRootId) || branchHead;
+
       return {
-        roots: [branchHead],
-        defaultRootId: branchHead.id,
+        roots: [rootPerson],
+        defaultRootId: branchSelectedRootId,
       };
     }
 
@@ -139,7 +146,8 @@ export default function DashboardViews({
         const sortByBirthYear = (a: Person, b: Person) => {
           const ya = a.birth_year ?? Infinity;
           const yb = b.birth_year ?? Infinity;
-          return ya - yb;
+          if (ya !== yb) return ya - yb;
+          return (a.birth_order ?? 999) - (b.birth_order ?? 999);
         };
 
         if (bloodlineGen1.length > 0) {
@@ -165,7 +173,7 @@ export default function DashboardViews({
       roots: calculatedRoots,
       defaultRootId: finalRootId,
     };
-  }, [activeBranch, branchHead, contextRootId, ancestralRootId, personsMap, relationships, persons]);
+  }, [activeBranch, branchHead, branchMemberIds, contextRootId, ancestralRootId, personsMap, relationships, persons]);
 
   const activeRootId = defaultRootId;
 
@@ -202,6 +210,7 @@ export default function DashboardViews({
           relationships={relationships}
           allPersonsMap={personsMap}
           canEdit={canEdit}
+          compact={currentView !== "list"}
           onOpenLinkModal={() => setIsLinkModalOpen(true)}
           onOpenChangeHeadModal={() => setIsChangeHeadModalOpen(true)}
           onBackToMainTree={() => {
@@ -230,7 +239,7 @@ export default function DashboardViews({
         <>
           {/* TOOLBAR VÀ ROOT SELECTOR KHI XEM TOÀN PHẢ HỆ HOẶC CÀNH ĐÃ CÓ DỮ LIỆU */}
           {currentView !== "list" && persons.length > 0 && activeRootId && (
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 w-full flex flex-col sm:flex-row flex-wrap items-center sm:justify-between gap-4 relative z-20">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-2 w-full flex flex-col sm:flex-row flex-wrap items-center sm:justify-between gap-2.5 relative z-20">
               <RootSelector
                 persons={displayPersons}
                 currentRootId={activeRootId}

@@ -1,169 +1,422 @@
 "use client";
 
 import { Person } from "@/types";
-import { Minus, Plus } from "lucide-react";
+import { HiddenBranchStats, SpouseData } from "@/utils/treeHelpers";
+import { Eye } from "lucide-react";
 import Image from "next/image";
-import { useDashboard } from "./DashboardContext";
+import { TreeDensity, useDashboard } from "./DashboardContext";
 import DefaultAvatar from "./DefaultAvatar";
 
 interface FamilyNodeCardProps {
   person: Person;
-  role?: string; // e.g., "Chồng", "Vợ"
-  note?: string | null;
-  onClickCard?: () => void;
-  onClickName?: (e: React.MouseEvent) => void;
-  isExpandable?: boolean;
-  isExpanded?: boolean;
-  isRingVisible?: boolean;
-  isPlusVisible?: boolean;
+  spouses?: SpouseData[];
   level: number;
+  density?: TreeDensity;
+  isBranchExpandedRoot?: boolean;
+  isInsideExpandedBranch?: boolean;
+  hiddenStats?: HiddenBranchStats | null;
+  onToggleBranch?: (personId: string) => void;
+  onOpenDetail?: (personId: string) => void;
+}
+
+function formatPersonYears(person: Person): string {
+  const birthYear = person.birth_year;
+  const deathYear = person.death_lunar_year || person.death_year;
+
+  if (birthYear) {
+    if (deathYear) return `${birthYear} - ${deathYear}`;
+    if (person.is_deceased) return `${birthYear} - ?`;
+    return `${birthYear}`;
+  }
+  if (deathYear) return `? - ${deathYear}`;
+  return "";
+}
+
+function getAvatarBgClass(person: Person): string {
+  if (person.is_deceased) return "bg-linear-to-br from-stone-300 to-stone-400";
+  if (person.gender === "male") return "bg-linear-to-br from-sky-400 to-sky-700";
+  if (person.gender === "female") {
+    return "bg-linear-to-br from-rose-400 to-rose-700";
+  }
+  return "bg-linear-to-br from-stone-400 to-stone-600";
+}
+
+function getBarColorClass(person: Person): string {
+  if (person.is_deceased) return "bg-stone-400";
+  if (person.gender === "male") return "bg-sky-500";
+  if (person.gender === "female") return "bg-rose-400";
+  return "bg-stone-400";
+}
+
+function buildHiddenTooltip(stats: HiddenBranchStats): string {
+  const parts: string[] = [];
+  if (stats.hiddenSpousesCount > 0) {
+    parts.push(`${stats.hiddenSpousesCount} vợ/chồng`);
+  }
+  if (stats.hiddenDaughtersCount > 0) {
+    parts.push(`${stats.hiddenDaughtersCount} con gái`);
+  }
+  const rest =
+    stats.totalHiddenCount -
+    stats.hiddenSpousesCount -
+    stats.hiddenDaughtersCount;
+  if (rest > 0) {
+    parts.push(`${rest} hậu duệ/dâu rể khác`);
+  }
+  return parts.length > 0
+    ? `Bấm để hiện ${parts.join(", ")}`
+    : `Bấm để mở ${stats.totalHiddenCount} thành viên đang ẩn`;
 }
 
 export default function FamilyNodeCard({
   person,
-  onClickCard,
-  onClickName,
-  isExpandable = false,
-  isExpanded = false,
-  isRingVisible = false,
-  isPlusVisible = false,
+  spouses = [],
+  density = "compact",
+  isBranchExpandedRoot = false,
+  isInsideExpandedBranch = false,
+  hiddenStats = null,
+  onToggleBranch,
+  onOpenDetail,
 }: FamilyNodeCardProps) {
-  const { showAvatar, setMemberModalId } = useDashboard();
+  const { setMemberModalId } = useDashboard();
 
-  const isDeceased = person.is_deceased;
-
-  // Lấy năm sinh và năm mất từ dữ liệu person
-  const birthYear = person.birth_year;
-  const deathYear = person.death_year;
-
-  // Xây dựng chuỗi ký tự hiển thị năm: "năm sinh - năm mất"
-  let yearsDisplay = "";
-  if (birthYear) {
-    yearsDisplay += birthYear;
-    if (deathYear) {
-      yearsDisplay += ` - ${deathYear}`;
-    } else if (isDeceased) {
-      yearsDisplay += " - ?";
+  const openDetail = (personId: string) => {
+    if (onOpenDetail) {
+      onOpenDetail(personId);
+    } else {
+      setMemberModalId(personId);
     }
-  } else if (deathYear) {
-    yearsDisplay += `? - ${deathYear}`;
-  }
+  };
 
-  const content = (
+  const hiddenTotal = hiddenStats?.totalHiddenCount ?? 0;
+  const canExpand =
+    !isInsideExpandedBranch &&
+    !isBranchExpandedRoot &&
+    hiddenTotal > 0 &&
+    !!onToggleBranch;
+
+  const showProfileButton = canExpand || isBranchExpandedRoot;
+  const yearsDisplay = formatPersonYears(person);
+  const cardTitle =
+    canExpand && hiddenStats
+      ? `${person.full_name} — ${buildHiddenTooltip(hiddenStats)}`
+      : isBranchExpandedRoot
+        ? `${person.full_name} — Bấm để thu gọn về chỉ Nam`
+        : person.full_name;
+
+  const handleMainClick = () => {
+    if ((canExpand || isBranchExpandedRoot) && onToggleBranch) {
+      onToggleBranch(person.id);
+    } else {
+      openDetail(person.id);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleMainClick();
+    }
+  };
+
+  const cardRingClasses = isBranchExpandedRoot
+    ? "ring-2 ring-amber-400 border-amber-300 shadow-md"
+    : canExpand
+      ? "border-stone-200/90 hover:border-amber-300 hover:shadow-md"
+      : "border-stone-200/80 hover:border-amber-300/80 hover:shadow-md";
+
+  const renderAvatar = (
+    target: Person,
+    sizeClass: string,
+    imgSize: number,
+  ) => (
     <div
-      onClick={onClickCard}
-      className={`
-        group py-2 px-1 flex flex-col items-center justify-start transition-all duration-300 hover:-translate-y-1 rounded-2xl relative h-full
-        ${showAvatar ? "w-20 sm:w-24 md:w-28 bg-white/70 hover:shadow-xl" : "px-3"}
-      `}
+      className={`${sizeClass} rounded-full flex items-center justify-center text-white overflow-hidden shrink-0 ring-1 ring-white shadow-xs ${getAvatarBgClass(target)}`}
     >
-      {isRingVisible && (
-        <div
-          className={`
-            absolute top-[15%] -left-2.5 sm:-left-3.5 size-5 sm:size-6 rounded-full z-100 flex items-center justify-center text-[10px] sm:text-sm font-medium text-stone-500
-            ${showAvatar ? "shadow-sm bg-white" : ""}
-          `}
-        >
-          <span className="leading-none">💍</span>
-        </div>
+      {target.avatar_url ? (
+        <Image
+          unoptimized
+          src={target.avatar_url}
+          alt={target.full_name}
+          width={imgSize}
+          height={imgSize}
+          className={`w-full h-full object-cover ${target.is_deceased ? "grayscale" : ""}`}
+        />
+      ) : (
+        <DefaultAvatar gender={target.gender} />
       )}
-      {isPlusVisible && (
-        <div
-          className={`
-            absolute top-[15%] -left-2.5 sm:-left-3.5 size-5 sm:size-6 rounded-full z-100 flex items-center justify-center text-[10px] sm:text-sm font-medium text-stone-500
-            ${showAvatar ? "shadow-sm bg-white" : ""}
-          `}
-        >
-          <span className="leading-none">+</span>
-        </div>
-      )}
-
-      {/* Expand/Collapse Indicator */}
-      {isExpandable && (
-        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white border border-stone-200/80 rounded-full size-6 flex items-center justify-center shadow-md z-100 text-stone-500 hover:text-amber-600 transition-colors">
-          {isExpanded ? (
-            <Minus className="w-3.5 h-3.5" />
-          ) : (
-            <Plus className="w-3.5 h-3.5" />
-          )}
-        </div>
-      )}
-
-      {/* 1. Avatar (Chỉ phần này mới bị làm xám nếu đã mất) */}
-      {showAvatar && (
-        <div className="relative z-10 mb-1.5 sm:mb-2">
-          <div
-            className={`
-              h-10 w-10 sm:h-12 sm:w-12 md:h-14 md:w-14 rounded-full flex items-center justify-center text-[10px] sm:text-xs md:text-sm text-white overflow-hidden shrink-0 shadow-lg ring-2 ring-white transition-transform duration-300 group-hover:scale-105
-              ${
-                isDeceased
-                  ? "bg-linear-to-br from-stone-300 to-stone-400" // Nền xám nhạt
-                  : person.gender === "male"
-                    ? "bg-linear-to-br from-sky-400 to-sky-700"
-                    : person.gender === "female"
-                      ? "bg-linear-to-br from-rose-400 to-rose-700"
-                      : "bg-linear-to-br from-stone-400 to-stone-600"
-              }
-            `}
-          >
-            {person.avatar_url ? (
-              <Image
-                src={person.avatar_url}
-                alt={person.full_name}
-                // Giữ grayscale để ảnh tải lên biến thành đen trắng
-                className={`w-full h-full object-cover ${isDeceased ? "grayscale" : ""}`}
-                width={64}
-                height={64}
-              />
-            ) : (
-              <DefaultAvatar gender={person.gender} />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 2. Tên và Năm sinh/mất (LUÔN ĐEN ĐẬM) */}
-      <div className="flex flex-col items-center justify-center gap-1 w-full px-0.5 sm:px-1 relative z-10">
-        <div
-          className={`
-            text-[10px] sm:text-[11px] md:text-xs font-bold text-center leading-tight transition-colors cursor-pointer text-stone-900
-            ${onClickName ? "hover:text-amber-700 hover:underline" : "group-hover:text-amber-800"}
-          `}
-          title={person.full_name}
-          onClick={(e) => {
-            if (onClickName) {
-              e.stopPropagation();
-              e.preventDefault();
-              onClickName(e);
-            }
-          }}
-        >
-          {showAvatar
-            ? person.full_name
-            : person.full_name.split(" ").map((word, i) => (
-                <span key={i} className="block">
-                  {word}
-                </span>
-              ))}
-        </div>
-
-        {/* Năm hiển thị màu đen đậm */}
-        {showAvatar && yearsDisplay && (
-          <div className="text-[8px] sm:text-[9px] md:text-[10px] font-bold text-stone-800 leading-none -mt-1">
-            ({yearsDisplay})
-          </div>
-        )}
-      </div>
     </div>
   );
 
-  if (onClickCard || onClickName) {
-    return content;
+  const renderIndicators = () => (
+    <>
+      {showProfileButton && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            openDetail(person.id);
+          }}
+          title="Xem hồ sơ chi tiết"
+          aria-label={`Xem hồ sơ ${person.full_name}`}
+          className="tree-hide-on-export absolute top-1 right-1 z-20 size-5 rounded-full bg-white/95 hover:bg-amber-50 border border-stone-200/80 hover:border-amber-300 text-stone-500 hover:text-amber-700 flex items-center justify-center shadow-2xs transition-colors"
+        >
+          <Eye className="size-3.5" />
+        </button>
+      )}
+
+      {canExpand && hiddenStats && (
+        <span
+          title={buildHiddenTooltip(hiddenStats)}
+          className="tree-hide-on-export absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-0.5 whitespace-nowrap bg-amber-50 text-amber-800 border border-amber-200/80 text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full shadow-2xs pointer-events-none"
+        >
+          {hiddenStats.hiddenSpousesCount > 0
+            ? `💍 +${hiddenStats.totalHiddenCount}`
+            : `+${hiddenStats.totalHiddenCount}`}
+        </span>
+      )}
+
+      {isBranchExpandedRoot && (
+        <span className="tree-hide-on-export absolute -bottom-2.5 left-1/2 -translate-x-1/2 z-20 inline-flex items-center whitespace-nowrap bg-amber-600 text-white text-[9.5px] font-semibold px-2 py-0.5 rounded-full shadow-xs pointer-events-none">
+          Thu gọn
+        </span>
+      )}
+    </>
+  );
+
+  if (density === "minimal") {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleMainClick}
+        onKeyDown={handleKeyDown}
+        className={`group relative w-[118px] sm:w-[128px] bg-white rounded-xl border shadow-xs transition-all duration-200 cursor-pointer select-none ${cardRingClasses}`}
+        title={cardTitle}
+      >
+        <div className="overflow-hidden rounded-[11px]">
+          {/* Người chính */}
+          <div className="flex items-stretch">
+            <div
+              className={`w-[3px] shrink-0 ${getBarColorClass(person)}`}
+              aria-hidden="true"
+            />
+            <div
+              className={`flex-1 min-w-0 px-2 py-1.5 text-left ${showProfileButton ? "pr-6" : ""}`}
+            >
+              <div className="text-[11px] font-semibold leading-tight text-stone-900 line-clamp-2 group-hover:text-amber-800 transition-colors">
+                {person.full_name}
+              </div>
+              {yearsDisplay && (
+                <div className="text-[9px] font-medium text-stone-500 mt-0.5 truncate">
+                  {yearsDisplay}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Vợ/Chồng xếp chồng gọn */}
+          {spouses.length > 0 && (
+            <div className="border-t border-stone-100 bg-stone-50/75">
+              {spouses.map((spouse, idx) => {
+                const spouseYears = formatPersonYears(spouse.person);
+                return (
+                  <button
+                    key={spouse.person.id}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openDetail(spouse.person.id);
+                    }}
+                    title={spouse.person.full_name}
+                    className={`w-full flex items-stretch text-left hover:bg-amber-50/60 transition-colors ${idx > 0 ? "border-t border-stone-100/80" : ""}`}
+                  >
+                    <div
+                      className={`w-[3px] shrink-0 ${getBarColorClass(spouse.person)}`}
+                      aria-hidden="true"
+                    />
+                    <div className="flex-1 min-w-0 px-2 py-1 flex items-center gap-1">
+                      <span className="text-[9px] shrink-0 leading-none text-stone-500">
+                        {idx === 0 ? "💍" : "+"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-semibold text-stone-700 truncate leading-tight">
+                          {spouse.person.full_name}
+                        </div>
+                        {spouseYears && (
+                          <div className="text-[8.5px] text-stone-400 truncate leading-tight">
+                            {spouseYears}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {renderIndicators()}
+      </div>
+    );
   }
 
+  if (density === "standard") {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleMainClick}
+        onKeyDown={handleKeyDown}
+        className={`group relative bg-white rounded-2xl border shadow-sm transition-all duration-200 cursor-pointer select-none ${cardRingClasses}`}
+        title={cardTitle}
+      >
+        <div className="flex items-stretch overflow-hidden rounded-[15px]">
+          {/* Người chính */}
+          <div className="w-22 sm:w-26 py-2.5 px-2 flex flex-col items-center text-center">
+            <div className="mb-1.5 transition-transform duration-200 group-hover:scale-105">
+              {renderAvatar(person, "size-10 sm:size-12", 48)}
+            </div>
+            <div
+              className="text-[11px] sm:text-xs font-bold leading-tight text-stone-900 line-clamp-2 group-hover:text-amber-800 transition-colors"
+              title={person.full_name}
+            >
+              {person.full_name}
+            </div>
+            {yearsDisplay && (
+              <div className="text-[9px] sm:text-[10px] font-semibold text-stone-500 mt-0.5 leading-none">
+                ({yearsDisplay})
+              </div>
+            )}
+            {person.generation != null && (
+              <span className="mt-1 text-[8.5px] font-semibold text-amber-700/90 bg-amber-50 border border-amber-200/60 px-1.5 py-[1px] rounded-full leading-tight">
+                Đ{person.generation}
+              </span>
+            )}
+          </div>
+
+          {/* Vợ/Chồng xếp ngang gọn trong cùng khung */}
+          {spouses.map((spouse, idx) => {
+            const spouseYears = formatPersonYears(spouse.person);
+            return (
+              <button
+                key={spouse.person.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openDetail(spouse.person.id);
+                }}
+                title={spouse.note || spouse.person.full_name}
+                className="relative w-22 sm:w-26 py-2.5 px-2 flex flex-col items-center text-center border-l border-stone-100 bg-stone-50/50 hover:bg-amber-50/50 transition-colors"
+              >
+                <span
+                  className="absolute top-5 -left-2.5 size-5 rounded-full bg-white border border-stone-200/80 shadow-2xs flex items-center justify-center text-[10px] text-stone-600 z-10 pointer-events-none"
+                  aria-hidden="true"
+                >
+                  {idx === 0 ? "💍" : "+"}
+                </span>
+                <div className="mb-1.5">
+                  {renderAvatar(spouse.person, "size-10 sm:size-12", 48)}
+                </div>
+                <div className="text-[11px] sm:text-xs font-bold leading-tight text-stone-800 line-clamp-2">
+                  {spouse.person.full_name}
+                </div>
+                {spouseYears && (
+                  <div className="text-[9px] sm:text-[10px] font-semibold text-stone-500 mt-0.5 leading-none">
+                    ({spouseYears})
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {renderIndicators()}
+      </div>
+    );
+  }
+
+  // Default: "compact"
+  const compactWidthClass =
+    spouses.length > 0
+      ? "w-[146px] sm:w-[158px]"
+      : "w-[136px] sm:w-[148px]";
+
   return (
-    <button onClick={() => setMemberModalId(person.id)} className="block w-fit">
-      {content}
-    </button>
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={handleMainClick}
+      onKeyDown={handleKeyDown}
+      className={`group relative ${compactWidthClass} bg-white rounded-xl border shadow-xs transition-all duration-200 cursor-pointer select-none ${cardRingClasses}`}
+      title={cardTitle}
+    >
+      <div className="overflow-hidden rounded-[11px]">
+        {/* Hàng người chính */}
+        <div
+          className={`px-2 py-1.5 flex items-center gap-2 ${showProfileButton ? "pr-6" : ""}`}
+        >
+          {renderAvatar(person, "size-7", 28)}
+          <div className="min-w-0 flex-1 text-left">
+            <div className="text-[11px] font-bold leading-tight line-clamp-2 text-stone-900 group-hover:text-amber-800 transition-colors">
+              {person.full_name}
+            </div>
+            {(yearsDisplay || person.generation != null) && (
+              <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                {yearsDisplay && (
+                  <span className="text-[9.5px] font-medium text-stone-500 truncate leading-tight">
+                    {yearsDisplay}
+                  </span>
+                )}
+                {person.generation != null && (
+                  <span className="text-[8.5px] font-semibold text-amber-700/85 bg-amber-50 border border-amber-200/60 px-1 rounded leading-tight shrink-0">
+                    Đ{person.generation}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Hàng vợ/chồng xếp chồng bên dưới */}
+        {spouses.length > 0 && (
+          <div className="border-t border-stone-100 bg-stone-50/70">
+            {spouses.map((spouse, idx) => {
+              const spouseYears = formatPersonYears(spouse.person);
+              return (
+                <button
+                  key={spouse.person.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openDetail(spouse.person.id);
+                  }}
+                  title={spouse.note || spouse.person.full_name}
+                  className={`w-full flex items-center gap-1.5 px-2 py-1 text-left hover:bg-amber-50/60 transition-colors ${idx > 0 ? "border-t border-stone-100/80" : ""}`}
+                >
+                  <span className="text-[10px] shrink-0 leading-none text-stone-500">
+                    {idx === 0 ? "💍" : "+"}
+                  </span>
+                  {renderAvatar(spouse.person, "size-6", 24)}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10.5px] font-semibold text-stone-700 truncate leading-tight">
+                      {spouse.person.full_name}
+                    </div>
+                    {spouseYears && (
+                      <div className="text-[9px] text-stone-400 truncate leading-tight">
+                        {spouseYears}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {renderIndicators()}
+    </div>
   );
 }

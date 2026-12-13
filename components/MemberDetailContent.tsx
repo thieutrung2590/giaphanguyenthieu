@@ -565,6 +565,8 @@ export default function MemberDetailContent({
                   isAdmin={isAdmin}
                   canEdit={canEdit}
                   personGender={person.gender}
+                  personGeneration={person.generation}
+                  personIsInLaw={person.is_in_law}
                   onStatsLoaded={handleStatsLoaded}
                 />
               </div>

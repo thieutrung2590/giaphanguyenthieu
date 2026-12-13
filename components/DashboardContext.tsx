@@ -4,6 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ViewMode } from "./ViewToggle";
 
+export type TreeDensity = "compact" | "standard" | "minimal";
+
 interface DashboardState {
   memberModalId: string | null;
   setMemberModalId: (id: string | null) => void;
@@ -17,6 +19,8 @@ interface DashboardState {
   setRootId: (id: string | null) => void;
   branch: number | null;
   setBranch: (branch: number | null) => void;
+  treeDensity: TreeDensity;
+  setTreeDensity: (d: TreeDensity) => void;
 }
 
 export const DashboardContext = createContext<DashboardState | undefined>(
@@ -45,6 +49,7 @@ export function DashboardProvider({
   const [branch, setBranchState] = useState<number | null>(
     initialBranch ?? null,
   );
+  const [treeDensity, setTreeDensityState] = useState<TreeDensity>("compact");
 
   // Initialize from URL and listen to Next.js route changes
   useEffect(() => {
@@ -71,6 +76,17 @@ export function DashboardProvider({
         setBranchState(isNaN(num) ? null : num);
       } else {
         setBranchState(null);
+      }
+
+      const densityParam = sp.get("density");
+      if (
+        densityParam === "compact" ||
+        densityParam === "standard" ||
+        densityParam === "minimal"
+      ) {
+        setTreeDensityState(densityParam);
+      } else {
+        setTreeDensityState("compact");
       }
     };
 
@@ -139,6 +155,19 @@ export function DashboardProvider({
     }
   };
 
+  const setTreeDensity = (d: TreeDensity) => {
+    setTreeDensityState(d);
+    if (typeof window !== "undefined") {
+      const newUrl = new URL(window.location.href);
+      if (d === "compact") {
+        newUrl.searchParams.delete("density");
+      } else {
+        newUrl.searchParams.set("density", d);
+      }
+      window.history.replaceState(null, "", newUrl.toString());
+    }
+  };
+
   return (
     <DashboardContext.Provider
       value={{
@@ -154,6 +183,8 @@ export function DashboardProvider({
         setRootId,
         branch,
         setBranch,
+        treeDensity,
+        setTreeDensity,
       }}
     >
       {children}
@@ -179,6 +210,8 @@ export function useDashboard(): DashboardState {
       setRootId: () => {},
       branch: null,
       setBranch: () => {},
+      treeDensity: "compact",
+      setTreeDensity: () => {},
     };
   }
   return context;

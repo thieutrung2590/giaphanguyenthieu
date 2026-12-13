@@ -163,9 +163,9 @@ export default function ChatbotWidget() {
   };
 
   return (
-    <div className="fixed bottom-[100px] right-6 z-50 font-sans">
+    <div className="fixed bottom-20 sm:bottom-22 right-4 sm:right-6 z-40 font-sans">
       {isOpen ? (
-        <div className="bg-[#fcfaf8] rounded-xl shadow-2xl w-[350px] h-[500px] flex flex-col border border-amber-200 overflow-hidden">
+        <div className="bg-[#fcfaf8] rounded-xl shadow-2xl w-[calc(100vw-2rem)] sm:w-[360px] h-[min(500px,calc(100vh-140px))] flex flex-col border border-amber-200 overflow-hidden">
           <div className="bg-amber-700 text-white p-4 flex justify-between items-center shadow-sm">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
@@ -192,7 +192,7 @@ export default function ChatbotWidget() {
             </div>
           </div>
 
-          <div className="flex-1 p-4 overflow-y-auto bg-[#faf8f5] flex flex-col gap-3">
+          <div className="flex-1 p-4 overflow-y-auto custom-scrollbar bg-[#faf8f5] flex flex-col gap-3">
             {chatHistory.length === 0 && (
               <div className="text-center text-amber-700/70 text-xs mt-4">
                 Xin chào! Tôi có thể giúp bạn tìm kiếm thông tin về các thành viên trong gia phả.
@@ -269,7 +269,8 @@ export default function ChatbotWidget() {
       ) : (
         <button
           onClick={() => setIsOpen(true)}
-          className="bg-amber-700 text-white rounded-full w-14 h-14 flex items-center justify-center shadow-xl hover:bg-amber-800 transition-transform transform hover:-translate-y-1 border-2 border-white/20"
+          aria-label="Mở Trợ lý Gia Phả"
+          className="bg-amber-700 text-white rounded-full size-12 sm:size-13 flex items-center justify-center shadow-xl hover:bg-amber-800 transition-transform transform hover:-translate-y-1 border-2 border-white/20"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />

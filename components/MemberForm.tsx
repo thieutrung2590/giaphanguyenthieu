@@ -98,6 +98,7 @@ export default function MemberForm({
   const [avatarPreview, setAvatarPreview] = useState<string | null>(
     initialData?.avatar_url || null,
   );
+  const [avatarDeleted, setAvatarDeleted] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -278,11 +279,12 @@ export default function MemberForm({
       return;
     }
 
+    const deathYearToCheck = finalDeathYear !== "" ? finalDeathYear : finalDeathLunarYear;
     if (
       isDeceased &&
       birthYear !== "" &&
-      finalDeathYear !== "" &&
-      finalDeathYear < birthYear
+      deathYearToCheck !== "" &&
+      deathYearToCheck < birthYear
     ) {
       setError("Năm mất phải lớn hơn hoặc bằng năm sinh.");
       setLoading(false);
@@ -320,6 +322,18 @@ export default function MemberForm({
         } = supabase.storage.from("avatars").getPublicUrl(filePath);
 
         finalAvatarUrl = publicUrl;
+      }
+
+      // Xóa file ảnh cũ trên Storage nếu người dùng tải ảnh mới hoặc xóa ảnh cũ
+      if ((avatarFile || avatarDeleted) && initialData?.avatar_url) {
+        try {
+          const oldFileName = initialData.avatar_url.split("/").pop();
+          if (oldFileName) {
+            await supabase.storage.from("avatars").remove([oldFileName]);
+          }
+        } catch (removeErr) {
+          console.error("Error removing old avatar from storage:", removeErr);
+        }
       }
 
       // 1. Upsert public data
@@ -597,6 +611,7 @@ export default function MemberForm({
                           }
                           setAvatarFile(file);
                           setAvatarPreview(URL.createObjectURL(file));
+                          setAvatarDeleted(false);
                         }
                       }}
                       className="absolute inset-0 w-full h-full opacity-0"
@@ -612,40 +627,14 @@ export default function MemberForm({
                   {avatarPreview && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        // If there is an existing URL from Supabase, try to extract the file path to delete it
-                        if (
-                          initialData?.avatar_url &&
-                          avatarUrl === initialData.avatar_url
-                        ) {
-                          try {
-                            // Extract just the filename from the end of the URL
-                            const fileName = initialData.avatar_url
-                              .split("/")
-                              .pop();
-                            if (fileName) {
-                              const { error: removeError } =
-                                await supabase.storage
-                                  .from("avatars")
-                                  .remove([fileName]);
-                              if (removeError) {
-                                console.error(
-                                  "Error removing avatar from storage:",
-                                  removeError,
-                                );
-                              }
-                            }
-                          } catch (err) {
-                            console.error(
-                              "Failed to parse avatar URL for deletion",
-                              err,
-                            );
-                          }
+                      onClick={() => {
+                        if (avatarPreview && avatarPreview.startsWith("blob:")) {
+                          URL.revokeObjectURL(avatarPreview);
                         }
-
                         setAvatarUrl("");
                         setAvatarFile(null);
                         setAvatarPreview(null);
+                        setAvatarDeleted(true);
                       }}
                       className="flex items-center gap-2 text-sm text-rose-600 hover:text-rose-700 font-medium px-4 py-2 border border-rose-200 rounded-lg bg-rose-50 hover:bg-rose-100 transition-colors"
                     >

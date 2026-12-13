@@ -86,18 +86,22 @@ export default function ExportButton() {
       // Đợi font load xong trước khi chụp để không bị lỗi chữ
       await document.fonts.ready;
 
+      // Dùng offsetWidth/offsetHeight (không bị ảnh hưởng bởi CSS transform: scale)
+      const width = Math.max(element.offsetWidth, element.scrollWidth);
+      const height = Math.max(element.offsetHeight, element.scrollHeight);
+
       // Tăng pixelRatio lên 3 để đạt độ phân giải siêu cao (Gấp 3 lần màn hình thực tế)
       const exportOptions = {
         cacheBust: true,
         backgroundColor: "#f5f5f4",
-        pixelRatio: 3, 
-        width: element.scrollWidth,
-        height: element.scrollHeight,
+        pixelRatio: 3,
+        width,
+        height,
         style: {
           transform: "scale(1)",
           transformOrigin: "top left",
-          width: `${element.scrollWidth}px`,
-          height: `${element.scrollHeight}px`,
+          width: `${width}px`,
+          height: `${height}px`,
         },
       };
 
@@ -112,16 +116,13 @@ export default function ExportButton() {
       } else if (format === "pdf_image") {
         const imgData = await toPng(element, exportOptions);
 
-        const width = element.scrollWidth;
-        const height = element.scrollHeight;
-
         // Giữ nguyên kích thước thực tế thay vì nhét vào A4 để chữ không bị nhỏ xíu khi cây quá to
         const pdf = new jsPDF({
           orientation: width > height ? "landscape" : "portrait",
           unit: "px",
           format: [width, height],
         });
-        
+
         pdf.addImage(imgData, "PNG", 0, 0, width, height);
         pdf.save(`giapha-sodo-${new Date().toISOString().split("T")[0]}.pdf`);
       }

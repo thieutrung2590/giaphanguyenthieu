@@ -61,7 +61,8 @@ export default async function FamilyTreePage({ searchParams }: PageProps) {
     ) => {
       const ya = a.birth_year ?? Infinity;
       const yb = b.birth_year ?? Infinity;
-      return ya - yb;
+      if (ya !== yb) return ya - yb;
+      return (a.birth_order ?? 999) - (b.birth_order ?? 999);
     };
 
     if (bloodlineGen1.length > 0) {

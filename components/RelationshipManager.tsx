@@ -14,6 +14,8 @@ interface RelationshipManagerProps {
   isAdmin: boolean;
   canEdit?: boolean;
   personGender: string; // Passed down to calculate default spouse gender
+  personGeneration?: number | null;
+  personIsInLaw?: boolean;
   onStatsLoaded?: (stats: {
     biologicalChildren: number;
     maleBiologicalChildren: number;
@@ -35,9 +37,10 @@ interface EnrichedRelationship {
 
 export default function RelationshipManager({
   personId,
-  isAdmin,
   canEdit = false,
   personGender,
+  personGeneration,
+  personIsInLaw = false,
   onStatsLoaded,
 }: RelationshipManagerProps) {
   const supabase = createClient();
@@ -390,9 +393,13 @@ export default function RelationshipManager({
           gender: "male" | "female" | "other";
           birth_year?: number;
           birth_order?: number;
+          generation?: number | null;
+          is_in_law: boolean;
         } = {
           full_name: child.name.trim(),
           gender: child.gender,
+          is_in_law: false,
+          generation: personGeneration != null ? personGeneration + 1 : null,
         };
         if (child.birthYear.trim() !== "") {
           const year = parseInt(child.birthYear);
@@ -500,9 +507,13 @@ export default function RelationshipManager({
         full_name: string;
         gender: "male" | "female" | "other";
         birth_year?: number;
+        generation?: number | null;
+        is_in_law: boolean;
       } = {
         full_name: newSpouseName.trim(),
         gender: newSpouseGender,
+        is_in_law: !personIsInLaw,
+        generation: personGeneration ?? null,
       };
 
       if (newSpouseBirthYear.trim() !== "") {
@@ -593,7 +604,7 @@ export default function RelationshipManager({
         if (group === "child") title = "Con cái";
         if (group === "child_in_law") title = "Con dâu / Con rể";
 
-        if (items.length === 0 && !isAdmin) return null; // Hide empty sections for members? Or show empty state?
+        if (items.length === 0 && !canEdit) return null; // Hide empty sections for members? Or show empty state?
 
         return (
           <div

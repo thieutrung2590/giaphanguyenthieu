@@ -2,7 +2,7 @@
 
 import { deleteMemberProfile } from "@/app/actions/member";
 import { AlertCircle, X } from "lucide-react";
-import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 interface DeleteMemberButtonProps {
@@ -12,6 +12,7 @@ interface DeleteMemberButtonProps {
 export default function DeleteMemberButton({
   memberId,
 }: DeleteMemberButtonProps) {
+  const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,11 +34,10 @@ export default function DeleteMemberButton({
         setIsDeleting(false);
         return;
       }
-      // Note: the server action will redirect on success
+      
+      router.push("/dashboard/members");
+      router.refresh();
     } catch (err) {
-      if (isRedirectError(err)) {
-        throw err;
-      }
       console.error("Delete failed:", err);
       setError(
         err instanceof Error ? err.message : "Đã xảy ra lỗi khi xoá hồ sơ.",

@@ -3,12 +3,17 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { 
   BarChart2, 
+  BookOpen,
+  Calendar,
+  CalendarDays,
   ChevronDown, 
   Database, 
   GitMerge, 
-  HeartHandshake, // Đã thêm icon này
+  HeartHandshake,
+  Image as ImageIcon,
   Info, 
   Network, 
+  Sparkles,
   UserCircle, 
   Users 
 } from "lucide-react";
@@ -70,7 +75,7 @@ export default function HeaderMenu() {
               </p>
             </div>
 
-            <div className="py-1">
+            <div className="py-1 max-h-[80vh] overflow-y-auto custom-scrollbar">
               <Link
                 href="/dashboard"
                 onClick={() => setIsOpen(false)}
@@ -87,6 +92,33 @@ export default function HeaderMenu() {
               >
                 <Network className="size-4" />
                 Cây gia phả
+              </Link>
+
+              <Link
+                href="/dashboard/events"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors"
+              >
+                <CalendarDays className="size-4" />
+                Sự kiện
+              </Link>
+
+              <Link
+                href="/dashboard/calendar"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+              >
+                <Calendar className="size-4" />
+                Lịch Âm Dương
+              </Link>
+
+              <Link
+                href="/dashboard/tu-vi"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-fuchsia-700 hover:bg-fuchsia-50 transition-colors"
+              >
+                <Sparkles className="size-4" />
+                Xem tử vi
               </Link>
               
               <Link
@@ -107,7 +139,6 @@ export default function HeaderMenu() {
                 Thống kê
               </Link>
 
-              {/* MỤC CÔNG ĐỨC MỚI THÊM VÀO ĐÂY */}
               <Link
                 href="/dashboard/donations"
                 onClick={() => setIsOpen(false)}
@@ -115,6 +146,24 @@ export default function HeaderMenu() {
               >
                 <HeartHandshake className="size-4" />
                 Công đức
+              </Link>
+
+              <Link
+                href="/dashboard/photos"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-green-700 hover:bg-green-50 transition-colors"
+              >
+                <ImageIcon className="size-4" />
+                Ảnh kỷ niệm
+              </Link>
+
+              <Link
+                href="/dashboard/history"
+                onClick={() => setIsOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-stone-900 hover:bg-stone-100 transition-colors"
+              >
+                <BookOpen className="size-4" />
+                Lịch sử dòng họ
               </Link>
 
               {isAdmin && (

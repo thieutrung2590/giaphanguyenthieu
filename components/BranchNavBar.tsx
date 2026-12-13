@@ -21,13 +21,13 @@ export default function BranchNavBar({
   onOpenSettings,
 }: BranchNavBarProps) {
   return (
-    <div className="w-full flex items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 pt-2 pb-1 max-w-7xl mx-auto">
+    <div className="w-full flex items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 pt-1 pb-0.5 max-w-7xl mx-auto">
       {/* Scrollable branch tabs */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-1.5 custom-scrollbar flex-1">
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-1 custom-scrollbar flex-1">
         {/* Nút Toàn phả hệ */}
         <button
           onClick={() => onSelectBranch(null)}
-          className={`relative shrink-0 flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 border shadow-xs ${
+          className={`relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 border shadow-xs ${
             selectedBranchId === null
               ? "bg-amber-800 text-white border-amber-900 shadow-amber-900/20"
               : "bg-white/80 text-stone-700 border-stone-200/80 hover:bg-stone-100 hover:text-stone-900"
@@ -53,7 +53,7 @@ export default function BranchNavBar({
             <button
               key={branch.id}
               onClick={() => onSelectBranch(branch.id)}
-              className={`relative shrink-0 flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 border shadow-xs ${
+              className={`relative shrink-0 flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all duration-300 border shadow-xs ${
                 isSelected
                   ? "bg-emerald-800 text-white border-emerald-900 shadow-emerald-900/20"
                   : "bg-white/80 text-stone-700 border-stone-200/80 hover:bg-stone-100 hover:text-stone-900"

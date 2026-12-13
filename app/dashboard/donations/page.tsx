@@ -79,26 +79,28 @@ export default async function DonationsPage() {
             <HeartHandshake className="size-5 text-emerald-600" /> Danh sách Công đức
           </h2>
           <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-stone-50 text-stone-500 border-b border-stone-200">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Ngày</th>
-                  <th className="px-6 py-4 font-semibold">Người công đức</th>
-                  <th className="px-6 py-4 font-semibold text-right">Số tiền</th>
-                  <th className="px-6 py-4 font-semibold">Ghi chú</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {donations?.map((item) => (
-                  <tr key={item.id} className="hover:bg-stone-50/50">
-                    <td className="px-6 py-4 text-stone-500">{new Date(item.donation_date).toLocaleDateString('vi-VN')}</td>
-                    <td className="px-6 py-4 font-bold text-stone-800">{item.donor_name}</td>
-                    <td className="px-6 py-4 text-right font-bold text-emerald-600">{formatVND(item.amount)}</td>
-                    <td className="px-6 py-4 text-stone-500">{item.note || "-"}</td>
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-stone-50 text-stone-500 border-b border-stone-200">
+                  <tr>
+                    <th className="px-6 py-4 font-semibold whitespace-nowrap">Ngày</th>
+                    <th className="px-6 py-4 font-semibold">Người công đức</th>
+                    <th className="px-6 py-4 font-semibold text-right whitespace-nowrap">Số tiền</th>
+                    <th className="px-6 py-4 font-semibold">Ghi chú</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {donations?.map((item) => (
+                    <tr key={item.id} className="hover:bg-stone-50/50">
+                      <td className="px-6 py-4 text-stone-500 whitespace-nowrap">{new Date(item.donation_date).toLocaleDateString('vi-VN')}</td>
+                      <td className="px-6 py-4 font-bold text-stone-800">{item.donor_name}</td>
+                      <td className="px-6 py-4 text-right font-bold text-emerald-600 whitespace-nowrap">{formatVND(item.amount)}</td>
+                      <td className="px-6 py-4 text-stone-500">{item.note || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -108,31 +110,33 @@ export default async function DonationsPage() {
             <Receipt className="size-5 text-rose-600" /> Danh sách Chi tiêu
           </h2>
           <div className="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-stone-50 text-stone-500 border-b border-stone-200">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Ngày chi</th>
-                  <th className="px-6 py-4 font-semibold">Nội dung chi</th>
-                  <th className="px-6 py-4 font-semibold text-right">Số tiền</th>
-                  <th className="px-6 py-4 font-semibold">Ghi chú</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {expenses?.map((item) => (
-                  <tr key={item.id} className="hover:bg-stone-50/50">
-                    <td className="px-6 py-4 text-stone-500">{new Date(item.expense_date).toLocaleDateString('vi-VN')}</td>
-                    <td className="px-6 py-4 font-bold text-stone-800">{item.description}</td>
-                    <td className="px-6 py-4 text-right font-bold text-rose-600">{formatVND(item.amount)}</td>
-                    <td className="px-6 py-4 text-stone-500">{item.note || "-"}</td>
-                  </tr>
-                ))}
-                {(!expenses || expenses.length === 0) && (
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-stone-50 text-stone-500 border-b border-stone-200">
                   <tr>
-                    <td colSpan={4} className="px-6 py-10 text-center text-stone-400">Chưa có dữ liệu chi tiêu.</td>
+                    <th className="px-6 py-4 font-semibold whitespace-nowrap">Ngày chi</th>
+                    <th className="px-6 py-4 font-semibold">Nội dung chi</th>
+                    <th className="px-6 py-4 font-semibold text-right whitespace-nowrap">Số tiền</th>
+                    <th className="px-6 py-4 font-semibold">Ghi chú</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {expenses?.map((item) => (
+                    <tr key={item.id} className="hover:bg-stone-50/50">
+                      <td className="px-6 py-4 text-stone-500 whitespace-nowrap">{new Date(item.expense_date).toLocaleDateString('vi-VN')}</td>
+                      <td className="px-6 py-4 font-bold text-stone-800">{item.description}</td>
+                      <td className="px-6 py-4 text-right font-bold text-rose-600 whitespace-nowrap">{formatVND(item.amount)}</td>
+                      <td className="px-6 py-4 text-stone-500">{item.note || "-"}</td>
+                    </tr>
+                  ))}
+                  {(!expenses || expenses.length === 0) && (
+                    <tr>
+                      <td colSpan={4} className="px-6 py-10 text-center text-stone-400">Chưa có dữ liệu chi tiêu.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
         

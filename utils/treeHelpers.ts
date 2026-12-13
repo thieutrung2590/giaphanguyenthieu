@@ -19,6 +19,17 @@ export interface TreeFilterOptions {
   hideFemales: boolean;
 }
 
+export interface HiddenBranchStats {
+  hiddenSpousesCount: number;
+  hiddenDaughtersCount: number;
+  totalHiddenCount: number;
+}
+
+export interface InteractiveTreeOptions {
+  maleOnlyMode: boolean;
+  isExpandedSubtree: boolean;
+}
+
 /**
  * Xây dựng danh sách kề (adjacency lists) cho vợ/chồng và con cái từ dữ liệu thô.
  * Giúp tối ưu truy vấn từ O(N) xuống O(1).
@@ -103,6 +114,121 @@ export function getFilteredTreeData(
     spouses: spousesList,
     children: childrenList,
   };
+}
+
+/**
+ * Lấy dữ liệu node cho chế độ tương tác Trục Nam / Bung nhánh.
+ * - Nếu đang ở chế độ chỉ Nam và node chưa thuộc nhánh đang bung:
+ *   ẩn toàn bộ vợ/chồng và chỉ giữ các con có giới tính nam.
+ * - Ngược lại: trả về đầy đủ vợ/chồng và con cái theo bộ lọc thủ công.
+ */
+export function getInteractiveTreeData(
+  personId: string,
+  personsMap: Map<string, Person>,
+  adj: AdjacencyLists,
+  filters: TreeFilterOptions,
+  options: InteractiveTreeOptions,
+) {
+  const data = getFilteredTreeData(personId, personsMap, adj, filters);
+  if (options.maleOnlyMode && !options.isExpandedSubtree) {
+    return {
+      person: data.person,
+      spouses: [],
+      children: data.children.filter((c) => c.gender === "male"),
+    };
+  }
+  return data;
+}
+
+/**
+ * Tính thống kê số thành viên bị ẩn phía sau mỗi node khi ở chế độ Trục Nam
+ * (so với khi bung đầy đủ nhánh từ node đó trở xuống).
+ */
+export function computeHiddenBranchStatsMap(
+  roots: Person[],
+  personsMap: Map<string, Person>,
+  adj: AdjacencyLists,
+  filters: TreeFilterOptions,
+): Map<string, HiddenBranchStats> {
+  const statsMap = new Map<string, HiddenBranchStats>();
+  const allReachableNodes = new Set<string>();
+
+  // Thu thập toàn bộ node có thể duyệt tới từ roots (theo cây đầy đủ đã qua filters)
+  const collectQueue: string[] = roots.map((r) => r.id);
+  while (collectQueue.length > 0) {
+    const currId = collectQueue.shift()!;
+    if (allReachableNodes.has(currId) || !personsMap.has(currId)) continue;
+    allReachableNodes.add(currId);
+
+    const filtered = getFilteredTreeData(currId, personsMap, adj, filters);
+    for (const child of filtered.children) {
+      if (!allReachableNodes.has(child.id)) {
+        collectQueue.push(child.id);
+      }
+    }
+  }
+
+  for (const nodeId of allReachableNodes) {
+    const directData = getFilteredTreeData(nodeId, personsMap, adj, filters);
+    const hiddenSpousesCount = new Set(
+      directData.spouses.map((s) => s.person.id),
+    ).size;
+    const hiddenDaughtersCount = directData.children.filter(
+      (c) => c.gender !== "male",
+    ).length;
+
+    // 1. Tập các node đã hiển thị sẵn ở trục Nam tính từ nodeId
+    const maleAxisIds = new Set<string>();
+    const maleQueue: string[] = [nodeId];
+    while (maleQueue.length > 0) {
+      const currId = maleQueue.shift()!;
+      if (maleAxisIds.has(currId) || !personsMap.has(currId)) continue;
+      maleAxisIds.add(currId);
+
+      const currFiltered = getFilteredTreeData(currId, personsMap, adj, filters);
+      for (const child of currFiltered.children) {
+        if (child.gender === "male" && !maleAxisIds.has(child.id)) {
+          maleQueue.push(child.id);
+        }
+      }
+    }
+
+    // 2. Duyệt toàn bộ nhánh đầy đủ từ nodeId để đếm các người mới hiện ra (không trùng lặp)
+    const hiddenPersonIds = new Set<string>();
+    const visitedSubtree = new Set<string>();
+    const fullQueue: string[] = [nodeId];
+
+    while (fullQueue.length > 0) {
+      const currId = fullQueue.shift()!;
+      if (visitedSubtree.has(currId) || !personsMap.has(currId)) continue;
+      visitedSubtree.add(currId);
+
+      const currFiltered = getFilteredTreeData(currId, personsMap, adj, filters);
+
+      for (const spouse of currFiltered.spouses) {
+        if (!maleAxisIds.has(spouse.person.id)) {
+          hiddenPersonIds.add(spouse.person.id);
+        }
+      }
+
+      for (const child of currFiltered.children) {
+        if (!maleAxisIds.has(child.id)) {
+          hiddenPersonIds.add(child.id);
+        }
+        if (!visitedSubtree.has(child.id)) {
+          fullQueue.push(child.id);
+        }
+      }
+    }
+
+    statsMap.set(nodeId, {
+      hiddenSpousesCount,
+      hiddenDaughtersCount,
+      totalHiddenCount: hiddenPersonIds.size,
+    });
+  }
+
+  return statsMap;
 }
 
 /**

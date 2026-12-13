@@ -1,8 +1,8 @@
 "use server";
 
+import { getBranchConfigs, saveBranchConfigs } from "@/app/actions/branch";
 import { getProfile, getSupabase } from "@/utils/supabase/queries";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 export async function deleteMemberProfile(memberId: string) {
   const profile = await getProfile();
@@ -33,7 +33,23 @@ export async function deleteMemberProfile(memberId: string) {
     };
   }
 
-  // 3. Delete the member
+  // 3. Clear branch head if this member is a head of any branch
+  try {
+    const branches = await getBranchConfigs();
+    const updatedBranches = branches.map((b) =>
+      b.headId === memberId ? { ...b, headId: null } : b,
+    );
+    const hasChanged = updatedBranches.some(
+      (b, idx) => b.headId !== branches[idx].headId,
+    );
+    if (hasChanged) {
+      await saveBranchConfigs(updatedBranches);
+    }
+  } catch (branchErr) {
+    console.error("Error clearing branch head on member delete:", branchErr);
+  }
+
+  // 4. Delete the member
   const { error: deleteError } = await supabase
     .from("persons")
     .delete()
@@ -44,7 +60,7 @@ export async function deleteMemberProfile(memberId: string) {
     return { error: "Đã xảy ra lỗi khi xoá hồ sơ." };
   }
 
-  // 4. Revalidate and redirect
+  // 5. Revalidate and return success
   revalidatePath("/dashboard/members");
-  redirect("/dashboard/members");
+  return { success: true };
 }

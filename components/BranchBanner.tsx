@@ -11,7 +11,7 @@ import {
   Unlink,
   Users,
 } from "lucide-react";
-import Link from "next/link";
+import { useDashboard } from "./DashboardContext";
 import React from "react";
 
 interface BranchBannerProps {
@@ -21,6 +21,7 @@ interface BranchBannerProps {
   relationships: Relationship[];
   allPersonsMap: Map<string, Person>;
   canEdit?: boolean;
+  compact?: boolean;
   onOpenLinkModal: () => void;
   onOpenChangeHeadModal: () => void;
   onBackToMainTree: () => void;
@@ -33,10 +34,13 @@ export default function BranchBanner({
   relationships,
   allPersonsMap,
   canEdit = false,
+  compact = false,
   onOpenLinkModal,
   onOpenChangeHeadModal,
   onBackToMainTree,
 }: BranchBannerProps) {
+  const { setShowCreateMember } = useDashboard();
+
   // Tìm xem người đầu cành đã có cha/mẹ trong relationships chưa
   const parentRel = relationships.find(
     (r) =>
@@ -46,6 +50,91 @@ export default function BranchBanner({
 
   const parentPerson = parentRel ? allPersonsMap.get(parentRel.person_a) : null;
   const isLinked = !!parentPerson;
+
+  if (compact) {
+    return (
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 pb-0.5">
+        <div className="bg-white/90 backdrop-blur-md rounded-xl border border-stone-200/80 py-2 px-3.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+            <div className="size-7 rounded-lg bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-800 shrink-0">
+              <GitBranch className="size-4" />
+            </div>
+            <h2 className="text-sm sm:text-base font-bold font-serif text-stone-900 truncate">
+              {branch.name}
+            </h2>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-600 border border-stone-200/60">
+              <Users className="size-3" />
+              {branchMemberCount}
+            </span>
+            <span className="text-xs text-stone-500 truncate hidden md:inline">
+              Đầu cành:{" "}
+              <strong className="text-stone-800">{branchHead.full_name}</strong>
+              {branchHead.birth_year ? ` (${branchHead.birth_year})` : ""}
+            </span>
+            {canEdit && (
+              <button
+                onClick={onOpenChangeHeadModal}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/60 px-2 py-0.5 rounded-lg transition-colors"
+                title="Thay đổi người đứng đầu cành này"
+              >
+                <RefreshCw className="size-3" />
+                <span className="hidden sm:inline">Đổi đầu cành</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center flex-wrap gap-1.5">
+            {isLinked ? (
+              <div
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[11px] font-medium"
+                title={`Đã nối vào Cây Tổng Thể (con cụ ${parentPerson.full_name})`}
+              >
+                <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
+                <span className="hidden lg:inline">
+                  Con cụ <strong>{parentPerson.full_name}</strong>
+                </span>
+                <span className="lg:hidden">Đã nối cây tổng</span>
+              </div>
+            ) : (
+              <>
+                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-medium">
+                  <Unlink className="size-3.5 text-amber-600 shrink-0" />
+                  <span className="hidden sm:inline">Chưa nối cây tổng</span>
+                </div>
+                {canEdit && (
+                  <button
+                    onClick={onOpenLinkModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-semibold shadow-xs transition-colors"
+                  >
+                    <Link2 className="size-3" />
+                    Nối cây tổng
+                  </button>
+                )}
+              </>
+            )}
+
+            {canEdit && (
+              <button
+                onClick={() => setShowCreateMember(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-semibold shadow-xs transition-colors"
+              >
+                <Plus className="size-3" />
+                Thêm người
+              </button>
+            )}
+
+            <button
+              onClick={onBackToMainTree}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-100 text-[11px] font-medium transition-colors"
+            >
+              <ArrowLeft className="size-3" />
+              Toàn phả hệ
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-1">
@@ -119,13 +208,13 @@ export default function BranchBanner({
 
           {/* Nút thêm thành viên mới */}
           {canEdit && (
-            <Link
-              href="/dashboard/members/new"
+            <button
+              onClick={() => setShowCreateMember(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold shadow-xs transition-colors"
             >
               <Plus className="size-3.5" />
               Thêm người
-            </Link>
+            </button>
           )}
 
           {/* Nút quay lại cây tổng */}

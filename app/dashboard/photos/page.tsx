@@ -18,10 +18,10 @@ export default async function PhotosPage() {
     .order('created_at', { ascending: false });
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <main className="flex-1 p-4 sm:p-8 max-w-7xl mx-auto w-full">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-800">Ảnh kỷ niệm</h1>
-        <p className="text-gray-600 mt-2">Nơi lưu giữ những khoảnh khắc và hình ảnh đáng nhớ của dòng họ.</p>
+        <h1 className="title">Ảnh kỷ niệm</h1>
+        <p className="text-stone-500 mt-2">Nơi lưu giữ những khoảnh khắc và hình ảnh đáng nhớ của dòng họ.</p>
       </div>
       
       <PhotoUpload />
@@ -49,13 +49,13 @@ export default async function PhotosPage() {
             );
           })
         ) : (
-          <div className="col-span-full flex flex-col items-center justify-center py-16 text-gray-500 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50">
-            <svg className="w-12 h-12 mb-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            <p className="font-medium">Chưa có bức ảnh nào</p>
+          <div className="col-span-full flex flex-col items-center justify-center py-16 text-stone-500 border-2 border-dashed border-stone-200 rounded-2xl bg-stone-50">
+            <svg className="w-12 h-12 mb-3 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <p className="font-medium text-stone-700">Chưa có bức ảnh nào</p>
             <p className="text-sm mt-1">Hãy sử dụng nút tải lên phía trên để thêm bức ảnh đầu tiên.</p>
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
