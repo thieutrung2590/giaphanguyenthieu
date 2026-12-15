@@ -1,9 +1,10 @@
 "use client";
 
 import config from "@/app/config";
+import AuthTransitionOverlay from "@/components/AuthTransitionOverlay";
 import Footer from "@/components/Footer";
+import { prefetchFamilyDataInIdle } from "@/utils/cache/clientFamilyCache";
 import { createClient } from "@/utils/supabase/client";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   Info,
@@ -16,10 +17,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+type SubmitStage =
+  | "idle"
+  | "authenticating"
+  | "redirecting-dashboard"
+  | "redirecting-setup";
+
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [submitStage, setSubmitStage] = useState<SubmitStage>("idle");
   const [error, setError] = useState<string | null>(null);
   const [isDemo, setIsDemo] = useState(false);
 
@@ -43,9 +50,16 @@ export default function LoginPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [confirmPassword, setConfirmPassword] = useState("");
 
+  const isBusy = submitStage !== "idle";
+  const isRedirecting =
+    submitStage === "redirecting-dashboard" ||
+    submitStage === "redirecting-setup";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    if (isBusy) return;
+
+    setSubmitStage("authenticating");
     setError(null);
     setSuccessMessage(null);
 
@@ -58,14 +72,16 @@ export default function LoginPage() {
 
         if (error) {
           setError(error.message);
+          setSubmitStage("idle");
         } else {
-          router.push("/dashboard");
-          router.refresh();
+          setSubmitStage("redirecting-dashboard");
+          prefetchFamilyDataInIdle();
+          router.replace("/dashboard");
         }
       } else {
         if (password !== confirmPassword) {
           setError("Mật khẩu xác nhận không khớp.");
-          setLoading(false);
+          setSubmitStage("idle");
           return;
         }
 
@@ -81,19 +97,23 @@ export default function LoginPage() {
             error.message.includes("relation") &&
             error.message.includes("does not exist")
           ) {
-            router.push("/setup");
+            setSubmitStage("redirecting-setup");
+            router.replace("/setup");
             return;
           }
 
           setError(error.message);
+          setSubmitStage("idle");
         } else if (data.user?.identities && data.user.identities.length === 0) {
           setError(
             "Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác.",
           );
+          setSubmitStage("idle");
         } else {
           if (data.session) {
-            router.push("/dashboard");
-            router.refresh();
+            setSubmitStage("redirecting-dashboard");
+            prefetchFamilyDataInIdle();
+            router.replace("/dashboard");
           } else {
             // Attempt to sign in immediately (catches auto-confirmed first admin)
             const { data: signInData, error: signInError } =
@@ -103,8 +123,9 @@ export default function LoginPage() {
               });
 
             if (!signInError && signInData.session) {
-              router.push("/dashboard");
-              router.refresh();
+              setSubmitStage("redirecting-dashboard");
+              prefetchFamilyDataInIdle();
+              router.replace("/dashboard");
             } else {
               setSuccessMessage(
                 "Đăng ký thành công! Vui lòng chờ admin kích hoạt tài khoản để xem nội dung.",
@@ -112,6 +133,7 @@ export default function LoginPage() {
               setIsLogin(true); // Switch back to login view
               setConfirmPassword(""); // clear confirm password
               setPassword(""); // clear password
+              setSubmitStage("idle");
             }
           }
         }
@@ -119,8 +141,7 @@ export default function LoginPage() {
     } catch (err) {
       setError("An unexpected error occurred");
       console.error(err);
-    } finally {
-      setLoading(false);
+      setSubmitStage("idle");
     }
   };
 
@@ -136,12 +157,7 @@ export default function LoginPage() {
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 py-12 relative z-10 w-full">
-        <motion.div
-          className="max-w-md w-full bg-white/70 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/80 relative overflow-hidden"
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
-        >
+        <div className="max-w-md w-full bg-white/70 backdrop-blur-xl p-8 sm:p-10 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/80 relative overflow-hidden animate-fade-in-subtle">
           <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-br from-amber-100/50 to-transparent rounded-bl-[100px] pointer-events-none"></div>
 
           <div className="text-center mb-8 relative z-10">
@@ -160,75 +176,76 @@ export default function LoginPage() {
                 : "Tạo tài khoản thành viên mới."}
             </p>
             {isDemo && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-4 p-3 bg-amber-50 border border-amber-200/60 rounded-xl"
-              >
+              <div className="mt-4 p-3 bg-amber-50 border border-amber-200/60 rounded-xl animate-fade-in-subtle">
                 <p className="text-[13px] font-semibold text-amber-800">
                   Website Demo. Dữ liệu đều không có thật.
                 </p>
-              </motion.div>
+              </div>
             )}
           </div>
 
           <form className="space-y-5 relative z-10" onSubmit={handleSubmit}>
-            <div className="space-y-4">
-              <div className="relative">
-                <label
-                  htmlFor="email-address"
-                  className="block text-[13px] font-semibold text-stone-600 mb-1.5 ml-1"
-                >
-                  Email
-                </label>
-                <div className="relative flex items-center group">
-                  <Mail className="absolute left-3.5 size-5 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
-                  <input
-                    id="email-address"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    className="bg-white/50 text-stone-900 placeholder-stone-400 block w-full rounded-xl border border-stone-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)] focus:border-amber-400 focus:ring-amber-400 focus:bg-white pl-11 pr-4 py-3.5 transition-all duration-200 outline-none"
-                    placeholder="name@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="relative">
-                <label
-                  htmlFor="password"
-                  className="block text-[13px] font-semibold text-stone-600 mb-1.5 ml-1"
-                >
-                  Mật khẩu
-                </label>
-                <div className="relative flex items-center group">
-                  <KeyRound className="absolute left-3.5 size-5 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
-                  <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete={isLogin ? "current-password" : "new-password"}
-                    required
-                    className="bg-white/50 text-stone-900 placeholder-stone-400 block w-full rounded-xl border border-stone-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)] focus:border-amber-400 focus:ring-amber-400 focus:bg-white pl-11 pr-4 py-3.5 transition-all duration-200 outline-none"
-                    placeholder="Nhập mật khẩu"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <AnimatePresence>
-                {!isLogin && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                    animate={{ opacity: 1, height: "auto", marginTop: 16 }}
-                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="relative overflow-hidden"
+            <div>
+              <div className="space-y-4">
+                <div className="relative">
+                  <label
+                    htmlFor="email-address"
+                    className="block text-[13px] font-semibold text-stone-600 mb-1.5 ml-1"
                   >
+                    Email
+                  </label>
+                  <div className="relative flex items-center group">
+                    <Mail className="absolute left-3.5 size-5 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
+                    <input
+                      id="email-address"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      disabled={isBusy}
+                      className="bg-white/50 text-stone-900 placeholder-stone-400 block w-full rounded-xl border border-stone-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)] focus:border-amber-400 focus:ring-amber-400 focus:bg-white pl-11 pr-4 py-3.5 transition-all duration-200 outline-none disabled:opacity-70"
+                      placeholder="name@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <label
+                    htmlFor="password"
+                    className="block text-[13px] font-semibold text-stone-600 mb-1.5 ml-1"
+                  >
+                    Mật khẩu
+                  </label>
+                  <div className="relative flex items-center group">
+                    <KeyRound className="absolute left-3.5 size-5 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autoComplete={isLogin ? "current-password" : "new-password"}
+                      required
+                      disabled={isBusy}
+                      className="bg-white/50 text-stone-900 placeholder-stone-400 block w-full rounded-xl border border-stone-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)] focus:border-amber-400 focus:ring-amber-400 focus:bg-white pl-11 pr-4 py-3.5 transition-all duration-200 outline-none disabled:opacity-70"
+                      placeholder="Nhập mật khẩu"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div
+                aria-hidden={isLogin}
+                className={`grid transition-all duration-300 ease-out ${
+                  !isLogin
+                    ? "grid-rows-[1fr] opacity-100 mt-4"
+                    : "grid-rows-[0fr] opacity-0 mt-0 pointer-events-none"
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="relative">
                     <label
                       htmlFor="confirmPassword"
                       className="block text-[13px] font-semibold text-stone-600 mb-1.5 ml-1"
@@ -243,48 +260,44 @@ export default function LoginPage() {
                         type="password"
                         autoComplete="new-password"
                         required={!isLogin}
-                        className="bg-white/50 text-stone-900 placeholder-stone-400 block w-full rounded-xl border border-stone-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)] focus:border-amber-400 focus:ring-amber-400 focus:bg-white pl-11 pr-4 py-3.5 transition-all duration-200 outline-none"
+                        disabled={isLogin || isBusy}
+                        tabIndex={isLogin ? -1 : undefined}
+                        className="bg-white/50 text-stone-900 placeholder-stone-400 block w-full rounded-xl border border-stone-200/80 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)] focus:border-amber-400 focus:ring-amber-400 focus:bg-white pl-11 pr-4 py-3.5 transition-all duration-200 outline-none disabled:opacity-70"
                         placeholder="Nhập lại mật khẩu"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                       />
                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <AnimatePresence>
-              {error && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10, height: 0 }}
-                  animate={{ opacity: 1, y: 0, height: "auto" }}
-                  exit={{ opacity: 0, y: -10, height: 0 }}
-                  className="text-red-700 text-[13px] text-center bg-red-50 p-3 rounded-xl border border-red-100/50 font-medium"
-                >
-                  {error}
-                </motion.div>
-              )}
+            {error && (
+              <div
+                role="alert"
+                className="text-red-700 text-[13px] text-center bg-red-50 p-3 rounded-xl border border-red-100/50 font-medium animate-fade-in-subtle"
+              >
+                {error}
+              </div>
+            )}
 
-              {successMessage && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10, height: 0 }}
-                  animate={{ opacity: 1, y: 0, height: "auto" }}
-                  exit={{ opacity: 0, y: -10, height: 0 }}
-                  className="text-teal-700 text-[13px] text-center bg-teal-50 p-3 rounded-xl border border-teal-100/50 font-medium"
-                >
-                  {successMessage}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {successMessage && (
+              <div
+                role="status"
+                className="text-teal-700 text-[13px] text-center bg-teal-50 p-3 rounded-xl border border-teal-100/50 font-medium animate-fade-in-subtle"
+              >
+                {successMessage}
+              </div>
+            )}
 
             <div className="flex flex-col gap-4 pt-4">
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isBusy}
                 className="group relative w-full flex justify-center items-center gap-2 py-4 px-4 text-[15px] font-bold rounded-xl text-white bg-stone-900 hover:bg-stone-800 border border-stone-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-stone-900 disabled:opacity-70 disabled:cursor-wait transition-all duration-300 shadow-xl shadow-stone-900/10 hover:shadow-2xl hover:shadow-stone-900/20 hover:-translate-y-0.5"
               >
-                {loading ? (
+                {isBusy ? (
                   <span className="flex items-center gap-2.5">
                     <svg
                       className="animate-spin -ml-1 h-4 w-4 text-white"
@@ -305,7 +318,9 @@ export default function LoginPage() {
                         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                       ></path>
                     </svg>
-                    Đang xử lý...
+                    {isRedirecting
+                      ? "Đang chuyển trang..."
+                      : "Đang xác thực..."}
                   </span>
                 ) : (
                   <>
@@ -325,6 +340,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
+                disabled={isBusy}
                 onClick={() => {
                   if (isLogin && isDemo) {
                     setError(
@@ -336,7 +352,7 @@ export default function LoginPage() {
                   setError(null);
                   setSuccessMessage(null);
                 }}
-                className="w-full text-sm font-semibold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-50 border border-stone-200/80 py-3.5 rounded-xl shadow-[0_2px_8px_-3px_rgba(0,0,0,0.05)] focus:outline-none transition-all duration-200"
+                className="w-full text-sm font-semibold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-50 border border-stone-200/80 py-3.5 rounded-xl shadow-[0_2px_8px_-3px_rgba(0,0,0,0.05)] focus:outline-none transition-all duration-200 disabled:opacity-60"
               >
                 {isLogin
                   ? "Chưa có tài khoản? Đăng ký ngay"
@@ -344,7 +360,7 @@ export default function LoginPage() {
               </button>
             </div>
           </form>
-        </motion.div>
+        </div>
       </div>
 
       <Link
@@ -364,6 +380,22 @@ export default function LoginPage() {
       </Link>
 
       <Footer className="bg-transparent relative z-10 border-none mt-auto" />
+
+      <AuthTransitionOverlay
+        visible={isRedirecting}
+        variant={submitStage === "redirecting-setup" ? "loading" : "success"}
+        title={
+          submitStage === "redirecting-setup"
+            ? "Đang mở trang thiết lập..."
+            : "Đăng nhập thành công!"
+        }
+        subtitle={
+          submitStage === "redirecting-setup"
+            ? "Hệ thống đang chuyển tới bước khởi tạo cơ sở dữ liệu..."
+            : "Đang chuyển vào trang chính gia phả..."
+        }
+        onCancel={() => setSubmitStage("idle")}
+      />
     </div>
   );
 }

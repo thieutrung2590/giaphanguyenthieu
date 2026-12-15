@@ -534,17 +534,21 @@ export default function DashboardMemberList({
                     </h3>
                     <div className="h-px flex-1 bg-stone-200"></div>
                   </div>
-                  <div className="space-y-12">
+                  <div className="space-y-8">
                     {section.families.map((fam) => (
                       <div
                         key={fam.key}
-                        className="relative bg-white border border-stone-300 rounded-[2.5rem] p-5 sm:p-8 shadow-sm [content-visibility:auto] [contain-intrinsic-size:1px_140px]"
+                        className="pt-4 pb-1 px-0.5 [content-visibility:auto] [contain-intrinsic-size:1px_180px]"
                       >
-                        {fam.label && (
-                          <div className="absolute -top-3 left-8 px-3 py-0.5 bg-stone-100 text-xs font-bold text-stone-600 uppercase tracking-widest border border-stone-300 rounded-full shadow-sm z-20">
-                            {fam.label}
-                          </div>
-                        )}
+                        <div className="relative bg-white border border-stone-300 rounded-[2.5rem] p-5 sm:p-8 shadow-sm">
+                          {fam.label && (
+                            <div
+                              title={fam.label}
+                              className="absolute -top-3 left-6 sm:left-8 max-w-[calc(100%-3rem)] truncate px-3 py-0.5 bg-stone-100 text-xs font-bold text-stone-600 uppercase tracking-widest border border-stone-300 rounded-full shadow-sm z-20"
+                            >
+                              {fam.label}
+                            </div>
+                          )}
                         <div
                           className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10 ${section.totalFamilies > 1 ? "pt-2" : ""}`}
                         >
@@ -601,6 +605,7 @@ export default function DashboardMemberList({
                           })}
                         </div>
                       </div>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -609,12 +614,7 @@ export default function DashboardMemberList({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {visibleFlatPersons.map((person) => (
-                <div
-                  key={person.id}
-                  className="[content-visibility:auto] [contain-intrinsic-size:1px_140px]"
-                >
-                  <PersonCard person={person} />
-                </div>
+                <PersonCard key={person.id} person={person} />
               ))}
             </div>
           )}
